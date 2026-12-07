@@ -1,0 +1,101 @@
+# Lab Exercises
+
+Each drill is something that happens on real platform teams. Do it hands-on, then say the answer out loud in under a minute. That's the interview version.
+
+You need: Docker, `kind` (or minikube), `kubectl`, `helm`, Java 21, Maven.
+
+## Setup (once)
+
+```bash
+kind create cluster --name lab
+mvn verify
+for s in catalog-service orchestrator-service; do
+  docker build --build-arg MODULE=$s -t local/$s:1 .
+  kind load docker-image local/$s:1 --name lab
+done
+for s in catalog-service orchestrator-service; do
+  helm upgrade --install $s deploy/helm/platform-service -n dev --create-namespace \
+    -f deploy/environments/dev/$s.yaml --set image.registry=local --set image.tag=1 --wait
+done
+kubectl -n dev get pods
+```
+
+---
+
+## Drill 1: ImagePullBackOff (the classic air-gap failure)
+
+**Break it:** deploy a tag that doesn't exist.
+```bash
+helm upgrade orchestrator-service deploy/helm/platform-service -n dev \
+  -f deploy/environments/dev/orchestrator-service.yaml --set image.registry=local --set image.tag=999
+```
+**Find it:** `kubectl -n dev get pods` → `ImagePullBackOff`. `kubectl -n dev describe pod <pod>` → Events show "not found".
+**Fix it:** roll back with `helm rollback orchestrator-service -n dev`.
+**Say it:** "On a disconnected network this usually means the image was never mirrored into the internal registry, or the chart still points at a public registry. I check the events, confirm the exact image reference, and check whether it exists in our registry before touching anything else."
+
+## Drill 2: CrashLoopBackOff from bad config
+
+**Break it:** give Spring an invalid config value.
+```bash
+helm upgrade orchestrator-service deploy/helm/platform-service -n dev \
+  -f deploy/environments/dev/orchestrator-service.yaml --set image.registry=local --set image.tag=1 \
+  --set springConfig.server.port=notaport
+```
+**Find it:** `kubectl -n dev logs <pod> --previous` shows why the last container died.
+**Fix it:** `helm rollback`, then fix the values file.
+**Say it:** "`describe` for events, `logs --previous` for why it died, then the usual suspects: bad config or missing secret, failing probes, or OOM kills."
+
+## Drill 3: The pipeline saved you with `--atomic`
+
+Repeat Drill 2 but add `--atomic --timeout 2m`. Helm waits, sees the pods never become ready, and rolls back on its own. Check `helm history orchestrator-service -n dev`.
+**Say it:** "Every deploy in my pipelines is atomic, so a bad release can't sit half-deployed."
+
+## Drill 4: OOMKilled
+
+**Break it:** `--set resources.limits.memory=200Mi` (the JVM needs more).
+**Find it:** `kubectl describe pod` → Last State: `OOMKilled`, exit code 137.
+**Fix it:** raise the limit, or lower `-XX:MaxRAMPercentage` in the Dockerfile.
+**Say it:** "Exit 137 plus OOMKilled means the container hit its memory limit. With Java I size the heap as a percentage of the container limit so it adapts instead of guessing."
+
+## Drill 5: NetworkPolicy blocks a call
+
+```bash
+kubectl -n default run curl --rm -it --image=curlimages/curl -- \
+  curl -m 5 orchestrator-service.dev.svc/api/needs
+```
+It times out (NetworkPolicy only allows the same namespace). Run the same pod with `-n dev` and it works.
+**Say it:** "Default-deny with explicit allows. When a new service can't reach another, NetworkPolicy is one of the first things I check."
+(kind's default CNI doesn't enforce NetworkPolicy; install Calico to see the block.)
+
+## Drill 6: Incremental build
+
+```bash
+git checkout -b drill && echo "// x" >> catalog-service/src/main/java/com/platformlab/catalog/CatalogApplication.java
+git commit -am drill && scripts/changed-modules.sh main      # -> catalog-service
+mvn -pl catalog-service -am verify                            # builds only what's needed
+```
+Now touch `common/` and run the script again → `ALL`.
+**Say it:** "With hundreds of modules, building only what changed plus what depends on it keeps feedback fast, and any change to shared code still triggers the full build."
+
+## Drill 7: Air-gap transfer
+
+```bash
+rm -rf airgap/out && mvn -q -Dmaven.repo.local=airgap/out/m2 dependency:go-offline verify
+python3 airgap/airgap_bundle.py manifest --repo airgap/out/m2 --images airgap/images.txt --out airgap/out/manifest.json
+echo '[]' > airgap/out/have.json
+python3 airgap/airgap_bundle.py diff --manifest airgap/out/manifest.json --have airgap/out/have.json --out airgap/out/missing.json
+python3 airgap/airgap_bundle.py bundle --manifest airgap/out/missing.json --repo airgap/out/m2 --out airgap/out/bundle.tar.gz
+python3 airgap/airgap_bundle.py verify --bundle airgap/out/bundle.tar.gz
+```
+Then prove the offline build works: `mvn -o -Dmaven.repo.local=airgap/out/m2 verify` (`-o` = offline).
+**Say it:** "Generate the exact dependency list from the build itself, diff it against what the high side already has, move only the gap, and verify every hash before importing."
+
+## Drill 8: Terraform tag change
+
+Add `CostCenter = "lab"` to `default_tags` in `infra/terraform/envs/dev/versions.tf` and run `terraform plan`. Every resource shows a tag update, and no resource code changed.
+**Say it:** "A tagging standard is one config line in Terraform, not a code change in a custom provisioning tool."
+
+## Drill 9: EKS upgrade plan
+
+Bump `kubernetes_version` from `1.31` to `1.32` and run `terraform plan`. Read the order: control plane first, then node group, then add-ons.
+**Say it:** "One minor version at a time: check deprecated APIs first, upgrade the control plane, then roll nodes behind PodDisruptionBudgets so services stay up, then the add-ons."

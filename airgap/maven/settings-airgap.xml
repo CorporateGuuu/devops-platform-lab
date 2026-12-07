@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Maven settings for a disconnected network.
+  mirrorOf="*" sends EVERY repository request (Maven Central, plugin repos, anything a
+  POM declares) to the internal Nexus group, so the build can never try the internet.
+  On the connected side, point NEXUS_URL at a Nexus proxy of Maven Central instead.
+-->
+<settings xmlns="http://maven.apache.org/SETTINGS/1.2.0"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.2.0 https://maven.apache.org/xsd/settings-1.2.0.xsd">
+  <mirrors>
+    <mirror>
+      <id>internal</id>
+      <name>Internal Nexus (all repositories)</name>
+      <mirrorOf>*</mirrorOf>
+      <url>${env.NEXUS_URL}/repository/maven-public/</url>
+    </mirror>
+  </mirrors>
+
+  <servers>
+    <server>
+      <id>internal</id>
+      <!-- Credentials come from the CI secret store, never from this file. -->
+      <username>${env.NEXUS_USER}</username>
+      <password>${env.NEXUS_PASSWORD}</password>
+    </server>
+  </servers>
+</settings>

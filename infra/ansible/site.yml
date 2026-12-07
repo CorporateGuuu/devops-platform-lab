@@ -1,0 +1,8 @@
+---
+# Terraform builds the servers; Ansible configures them.
+# Idempotent: run it again any time to put a drifted server back to baseline.
+- name: Apply the server baseline
+  hosts: all
+  become: true
+  roles:
+    - role: baseline

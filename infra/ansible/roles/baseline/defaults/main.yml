@@ -1,0 +1,27 @@
+---
+baseline_packages:
+  - audit
+  - chrony
+  - rsyslog
+  - aide
+
+baseline_ntp_servers:
+  - 169.254.169.123  # Amazon Time Sync Service
+
+baseline_sshd_settings:
+  PermitRootLogin: "no"
+  PasswordAuthentication: "no"
+  X11Forwarding: "no"
+  MaxAuthTries: "3"
+  ClientAliveInterval: "300"
+  ClientAliveCountMax: "0"
+
+baseline_sysctl:
+  net.ipv4.ip_forward: 0
+  net.ipv4.conf.all.accept_redirects: 0
+  net.ipv4.conf.all.send_redirects: 0
+  net.ipv4.conf.all.log_martians: 1
+  kernel.randomize_va_space: 2
+
+baseline_login_banner: |
+  Authorized use only. Activity on this system is monitored and logged.

@@ -1,0 +1,16 @@
+# Prod: autoscaled, IRSA role, ingress only from the gateway namespace.
+image:
+  repository: orchestrator-service
+serviceAccount:
+  annotations:
+    eks.amazonaws.com/role-arn: arn:aws:iam::111122223333:role/orchestrator-service-irsa
+autoscaling:
+  enabled: true
+  minReplicas: 3
+  maxReplicas: 10
+networkPolicy:
+  allowFromNamespaces: [gateway]
+springConfig:
+  logging:
+    level:
+      com.platformlab: INFO

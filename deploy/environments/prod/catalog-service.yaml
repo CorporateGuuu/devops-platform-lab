@@ -1,0 +1,8 @@
+image:
+  repository: catalog-service
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 6
+networkPolicy:
+  allowFromNamespaces: [gateway]

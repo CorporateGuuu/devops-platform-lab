@@ -1,0 +1,85 @@
+# Same flow as the Jenkinsfile, for a self-hosted GitLab with its own runners.
+# Pipeline as code: versioned and reviewed like everything else.
+
+stages: [build, scan, package, deploy]
+
+variables:
+  MAVEN_OPTS: "-Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository"
+  MAVEN_ARGS: "-B -ntp -s airgap/maven/settings-airgap.xml"
+  REGISTRY: "$CI_REGISTRY_IMAGE"
+  IMAGE_TAG: "$CI_COMMIT_SHORT_SHA"
+
+# Cache the local Maven repo per branch so builds don't re-download every artifact.
+.maven-cache: &maven-cache
+  cache:
+    key: "m2-$CI_COMMIT_REF_SLUG"
+    paths: [.m2/repository]
+
+build:
+  stage: build
+  image: maven:3.9-eclipse-temurin-21
+  <<: *maven-cache
+  script:
+    - mvn $MAVEN_ARGS verify
+  artifacts:
+    when: always
+    paths: ["*/target/*.jar"]
+    reports:
+      junit: "**/target/surefire-reports/*.xml"
+
+dependency-scan:
+  stage: scan
+  image: aquasec/trivy:0.57.1
+  script:
+    - trivy fs --scanners vuln,secret --severity HIGH,CRITICAL --exit-code 1 --skip-dirs airgap .
+
+config-scan:
+  stage: scan
+  image: alpine/k8s:1.31.2
+  script:
+    - helm lint deploy/helm/platform-service
+    - trivy config --severity HIGH,CRITICAL --exit-code 1 deploy/ infra/terraform/
+
+image:
+  stage: package
+  image: docker:27
+  services: [docker:27-dind]
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  parallel:
+    matrix:
+      - SERVICE: [catalog-service, orchestrator-service]
+  script:
+    - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" "$CI_REGISTRY"
+    - docker build --build-arg MODULE=$SERVICE -t $REGISTRY/$SERVICE:$IMAGE_TAG .
+    - docker push $REGISTRY/$SERVICE:$IMAGE_TAG
+
+.deploy: &deploy
+  stage: deploy
+  image: alpine/k8s:1.31.2
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  parallel:
+    matrix:
+      - SERVICE: [catalog-service, orchestrator-service]
+  script:
+    - >
+      helm upgrade --install $SERVICE deploy/helm/platform-service
+      --namespace $DEPLOY_ENV --create-namespace
+      -f deploy/environments/$DEPLOY_ENV/$SERVICE.yaml
+      --set image.registry=$REGISTRY --set image.tag=$IMAGE_TAG
+      --atomic --timeout 5m --wait
+
+deploy-dev:
+  <<: *deploy
+  variables: { DEPLOY_ENV: dev }
+  environment: { name: dev }
+
+deploy-prod:
+  <<: *deploy
+  variables: { DEPLOY_ENV: prod }
+  environment: { name: prod }
+  # Same image as dev; a human clicks to promote it.
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: manual

@@ -1,0 +1,49 @@
+# Interview Playbook
+
+Common platform / DevOps / CI questions, with full answers tied to something in this repo you can show or walk through. Read them out loud until they sound like you.
+
+---
+
+### "Walk me through how a code change gets to production."
+
+"A developer merges to main. The pipeline builds every module with Maven once and runs the tests. Then it runs three scans in parallel: dependencies for known CVEs, the repo for leaked secrets, and the Helm chart and Terraform for misconfigurations. Anything high or critical fails the build. Next it builds one image per service, scans the image, and only then pushes it with an immutable tag, the commit SHA. It deploys that image to dev with `helm upgrade --atomic`, so if the pods never become ready Helm rolls back by itself. Promotion to prod is a manual approval, and it deploys the same image, not a rebuild. Only the values file changes per environment."
+
+### "How have you sped up a slow pipeline?"
+
+"Three things usually matter most. First, parallelize independent stages, like the scans. Second, cache: the local Maven repository between runs, and Docker layers. My Dockerfile splits the Spring Boot jar into layers so dependencies, which rarely change, are cached and only the small application layer is rebuilt. Third, build only what changed. My `changed-modules.sh` script finds the modules a change touches and runs `mvn -pl <modules> -am`, which also builds what they depend on, and it falls back to the full build when shared code like the parent POM or common library changes."
+
+### "How would you handle dependencies on an air-gapped network?"
+
+"Don't wait for developers to file tickets when the build breaks. Generate the list from the build itself. On the connected side I resolve everything into a clean local repo with `dependency:go-offline`, then my tool writes a manifest with a SHA-256 for every artifact. I diff that against what the high-side repository already has, bundle only what's missing, and on the high side I verify every hash before anything is imported. If one file doesn't match, the whole bundle is rejected. Builds on the high side use a Maven settings file with a mirror of `*` to the internal Nexus, so nothing can even try to reach the internet. Container images go the same way with skopeo, tracked by digest."
+
+### "Explain your Helm setup."
+
+"One reusable chart for every Spring Boot service, so all services get the same standards: startup, liveness and readiness probes on the actuator endpoints, rolling updates with zero unavailable, a PodDisruptionBudget so node drains don't take a service down, an HPA, a default-deny NetworkPolicy, non-root with a read-only root filesystem, and a service account ready for IRSA. Each service and environment is just a small values file. Config changes roll the pods automatically because I put a checksum of the ConfigMap on the pod template."
+
+### "What's IRSA and why use it?"
+
+"IAM Roles for Service Accounts. EKS has an OIDC provider, and you create an IAM role that trusts one specific Kubernetes service account. Only pods using that service account get those AWS permissions. The alternative is putting permissions on the node role, where every pod on that node gets them. In my Terraform, the EBS CSI driver gets its own IRSA role scoped to `kube-system:ebs-csi-controller-sa` and nothing else."
+
+### "Terraform vs. custom provisioning code?"
+
+"Custom SDK code works, but every new requirement is a code change, like adding a tag to every instance. In Terraform that's one line, `default_tags` on the provider. You also get a plan you can review before anything changes, state that tracks what exists, and locking so two people can't apply at once. To migrate from existing tooling, I'd bring existing resources under Terraform with `import` blocks, run both approaches side by side for one environment, compare the output, and retire the old code piece by piece."
+
+### "Where does Ansible fit if you have Terraform?"
+
+"Terraform creates infrastructure; Ansible configures what's inside the servers. My baseline role hardens SSH, sets kernel network parameters, configures time sync, and enables auditd. It's idempotent, so running it again only changes what drifted. It passes `ansible-lint` on the production profile."
+
+### "A pod is crashing. Walk me through it."
+
+"`kubectl get pods` to see the state. `kubectl describe pod` for the events: image pull failures, failed probes, OOMKilled, scheduling problems. `kubectl logs --previous` for why the last container died. Then the usual causes: bad config or a missing secret, a probe that's too aggressive for startup time, which is why I use a startup probe for the JVM, or a memory limit that's too low. Exit code 137 with OOMKilled is a memory limit."
+
+### "How do you approach an EKS upgrade?"
+
+"One minor version at a time. Check for deprecated APIs in our manifests and charts first. Upgrade the control plane, then the node groups, which replace nodes one at a time behind PodDisruptionBudgets so services stay up, then the managed add-ons. In my Terraform the version is a variable, so the upgrade is a reviewed one-line change with a plan."
+
+### "How do you secure a pipeline?"
+
+"Scan early and gate on severity: dependencies, secrets, IaC config and the final image. Build images without privileged Docker; my Jenkinsfile uses Kaniko in a pod. Credentials come from the CI secret store, never from files in the repo; the database password is generated and rotated in Secrets Manager by RDS, so it never touches code or Terraform state. And every artifact is immutable and traceable to a commit."
+
+---
+
+**Keep it honest.** This repo is a lab you built to practice. When you talk about it, say so: "I built a lab that mirrors this setup so I could practice it end to end." Interviewers respect that more than a vague claim.

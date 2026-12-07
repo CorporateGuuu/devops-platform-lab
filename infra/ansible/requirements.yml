@@ -1,0 +1,6 @@
+---
+# On a disconnected network, install these from an internal Galaxy/Automation Hub
+# mirror or from tarballs carried across with the air-gap bundle.
+collections:
+  - name: ansible.posix
+    version: ">=1.5.0"

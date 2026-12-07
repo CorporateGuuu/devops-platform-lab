@@ -1,0 +1,28 @@
+server:
+  port: 8080
+  shutdown: graceful
+
+spring:
+  application:
+    name: catalog-service
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+catalog:
+  products:
+    - type: imagery
+      description: Overhead imagery of an area of interest
+    - type: report
+      description: Written analytic report
+    - type: map
+      description: Map product built from existing data

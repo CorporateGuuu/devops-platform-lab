@@ -1,0 +1,15 @@
+---
+galaxy_info:
+  role_name: baseline
+  author: Fitzgerald Amaniampong
+  description: Security baseline for RHEL-family / Amazon Linux servers
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Amazon
+      versions:
+        - all
+    - name: EL
+      versions:
+        - "9"
+dependencies: []

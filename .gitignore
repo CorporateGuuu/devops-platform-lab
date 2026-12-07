@@ -1,0 +1,13 @@
+target/
+*.iml
+.idea/
+.vscode/
+.DS_Store
+__pycache__/
+.pytest_cache/
+*.tfstate
+*.tfstate.*
+.terraform/
+.terraform.lock.hcl
+*.tfplan
+airgap/out/

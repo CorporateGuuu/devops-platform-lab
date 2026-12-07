@@ -1,0 +1,91 @@
+# Validates every part of the lab on each push: Java build, Helm chart,
+# Terraform, Ansible, air-gap tooling and the container image.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  maven:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Build and test (aggregate build)
+        run: mvn -B -ntp verify
+      - name: Build container images
+        run: |
+          for svc in catalog-service orchestrator-service; do
+            docker build --build-arg MODULE=$svc -t $svc:ci .
+          done
+      - name: Smoke test the orchestrator image
+        run: |
+          docker run -d --name orch -p 8080:8080 orchestrator-service:ci
+          for i in $(seq 1 30); do
+            curl -fs localhost:8080/actuator/health/readiness && break
+            sleep 2
+          done
+          curl -fs -X POST localhost:8080/api/needs -H 'Content-Type: application/json' \
+            -d '{"requester":"ci","productType":"imagery","region":"east","priority":1}' | grep -q TASKED
+          docker rm -f orch
+
+  helm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.16.3
+      - name: Lint and render every service in every environment
+        run: |
+          helm lint deploy/helm/platform-service
+          for env in dev prod; do
+            for f in deploy/environments/$env/*.yaml; do
+              helm lint deploy/helm/platform-service -f "$f"
+              helm template "$(basename "$f" .yaml)" deploy/helm/platform-service -f "$f" > /dev/null
+            done
+          done
+
+  terraform:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.9.8
+      - name: Format check
+        run: terraform fmt -check -recursive infra/terraform
+      - name: Validate dev environment
+        working-directory: infra/terraform/envs/dev
+        run: |
+          terraform init -backend=false
+          terraform validate
+
+  ansible-and-airgap:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install tools
+        run: pip install ansible-core ansible-lint yamllint pytest
+      - name: YAML lint
+        run: yamllint -c .yamllint.yml .
+      - name: Ansible syntax check and lint
+        working-directory: infra/ansible
+        run: |
+          ansible-galaxy collection install -r requirements.yml
+          ansible-playbook -i inventories/lab/hosts.ini site.yml --syntax-check
+          ansible-lint site.yml
+      - name: Air-gap tooling tests
+        run: pytest -q airgap/tests

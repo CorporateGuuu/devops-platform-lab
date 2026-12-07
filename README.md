@@ -1,0 +1,75 @@
+# DevOps Platform Lab
+
+A working, end-to-end platform for Java microservices: aggregate Maven build, container images, Helm deployments to Kubernetes (EKS), infrastructure as code with Terraform and Ansible, a security-gated CI/CD pipeline, and tooling to move build dependencies onto a **disconnected (air-gapped) network**.
+
+The application is small on purpose. The point is everything around it: how code gets built, scanned, packaged, provisioned for, deployed and promoted.
+
+```
+ request ──► catalog-service      browse what can be requested
+         └─► orchestrator-service validate ► pick best supplier ► task it ► report status
+                    │
+                    └── common (shared model + supplier-selection logic)
+```
+
+## What's inside
+
+| Area | Path | What it shows |
+|---|---|---|
+| Aggregate build | `pom.xml`, `common/`, `*-service/` | Maven multi-module build, parent POM version management, dependency-convergence enforcement, 13 unit/integration tests |
+| Containers | `Dockerfile` | One Dockerfile for every service, layered Spring Boot jars for cache-friendly builds, non-root, registry switchable for an internal mirror |
+| Kubernetes | `deploy/helm/platform-service/` | One reusable chart: probes, rolling updates, HPA, PDB, NetworkPolicy, read-only root FS, IRSA-ready service accounts |
+| Environments | `deploy/environments/{dev,prod}/` | Same image everywhere; only values differ per environment |
+| CI/CD | `Jenkinsfile`, `.gitlab-ci.yml`, `.github/workflows/ci.yml` | Pipeline as code: build once, scan (deps, secrets, IaC, image), push, `helm --atomic` deploy, manual prod promotion |
+| Incremental builds | `scripts/changed-modules.sh` | Rebuild only the modules a change touches (`mvn -pl … -am`), full build when shared code changes |
+| Provisioning | `infra/terraform/` | VPC, EKS (managed nodes, KMS-encrypted secrets, OIDC/IRSA, managed add-ons), RDS PostgreSQL; `default_tags` for org-wide tagging |
+| Configuration | `infra/ansible/` | Idempotent server baseline role: SSH hardening, sysctl, auditd, time sync, banner |
+| Air gap | `airgap/` | Manifest → diff → bundle → verify → import flow for Maven artifacts and container images, with SHA-256 verification |
+
+## Run it
+
+```bash
+mvn verify                                   # build + all tests (aggregate build)
+
+docker build --build-arg MODULE=orchestrator-service -t orchestrator-service:dev .
+docker run -p 8080:8080 orchestrator-service:dev
+
+curl -s -X POST localhost:8080/api/needs -H 'Content-Type: application/json' \
+  -d '{"requester":"analyst-1","productType":"imagery","region":"east","priority":2}'
+# -> {"status":"TASKED","supplier":"bravo",...}
+```
+
+Deploy to any cluster (kind, minikube or EKS):
+
+```bash
+helm upgrade --install orchestrator-service deploy/helm/platform-service \
+  -f deploy/environments/dev/orchestrator-service.yaml \
+  --set image.registry=<your-registry> --set image.tag=<tag> --atomic --wait
+```
+
+Provision AWS (costs money; destroy when done):
+
+```bash
+cd infra/terraform/envs/dev
+cp backend.hcl.example backend.hcl   # fill in your state bucket
+terraform init -backend-config=backend.hcl
+terraform plan -out tfplan && terraform apply tfplan
+```
+
+## The air-gap flow
+
+```
+LOW SIDE (internet)                                HIGH SIDE (disconnected)
+mvn -Dmaven.repo.local=airgap/out/m2 \
+    dependency:go-offline verify
+airgap_bundle.py manifest  ─► manifest.json
+airgap_bundle.py diff      ─► only what's missing   (have.json exported from high-side Nexus)
+airgap_bundle.py bundle    ─► bundle.tar.gz  ══ transfer ══►  airgap_bundle.py verify   (SHA-256, every file)
+                                                              import-to-nexus.sh        (only if verify passes)
+```
+
+Builds on the high side use `airgap/maven/settings-airgap.xml`, which mirrors **every** repository to the internal Nexus so nothing ever reaches for the internet. Container images follow the same path via `airgap/images.txt` and `skopeo`.
+
+## Learning material
+
+- [`docs/LAB-EXERCISES.md`](docs/LAB-EXERCISES.md): hands-on drills (break it, find it, fix it)
+- [`docs/INTERVIEW-PLAYBOOK.md`](docs/INTERVIEW-PLAYBOOK.md): how each piece maps to common platform/DevOps interview questions

@@ -1,0 +1,6 @@
+apiVersion: v2
+name: platform-service
+description: One reusable chart for every Spring Boot microservice in the lab. Each service and environment only changes values.
+type: application
+version: 0.1.0
+appVersion: "1.0.0"

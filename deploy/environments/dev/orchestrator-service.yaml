@@ -1,0 +1,12 @@
+# Dev: one replica, no autoscaling, debug logging. Same image as prod.
+image:
+  repository: orchestrator-service
+replicaCount: 1
+autoscaling:
+  enabled: false
+podDisruptionBudget:
+  enabled: false
+springConfig:
+  logging:
+    level:
+      com.platformlab: DEBUG

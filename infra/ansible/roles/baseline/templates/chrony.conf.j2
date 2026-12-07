@@ -1,0 +1,7 @@
+# Managed by Ansible (baseline role). Local edits are overwritten.
+{% for server in baseline_ntp_servers %}
+server {{ server }} prefer iburst
+{% endfor %}
+driftfile /var/lib/chrony/drift
+makestep 1.0 3
+rtcsync

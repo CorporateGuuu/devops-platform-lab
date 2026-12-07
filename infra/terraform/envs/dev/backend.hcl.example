@@ -1,0 +1,6 @@
+# Copy to backend.hcl and fill in, then: terraform init -backend-config=backend.hcl
+bucket         = "your-terraform-state-bucket"
+key            = "platform-lab/dev/terraform.tfstate"
+region         = "us-east-1"
+dynamodb_table = "terraform-locks"
+encrypt        = true

@@ -1,0 +1,37 @@
+server:
+  port: 8080
+  shutdown: graceful
+
+spring:
+  application:
+    name: orchestrator-service
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+orchestrator:
+  suppliers:
+    - name: alpha
+      product-types: [imagery]
+      regions: [east]
+      capacity: 5
+      reliability: 0.90
+    - name: bravo
+      product-types: [imagery, report]
+      regions: [east, west]
+      capacity: 2
+      reliability: 0.97
+    - name: charlie
+      product-types: [map]
+      regions: [west]
+      capacity: 3
+      reliability: 0.85

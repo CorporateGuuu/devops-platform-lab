@@ -1,0 +1,7 @@
+# Container images the platform needs on the high side.
+# Low side: skopeo copy docker://<image> oci-archive:<file>.tar  ->  carry across  ->  push to internal registry.
+eclipse-temurin:21-jre-alpine
+maven:3.9-eclipse-temurin-21
+aquasec/trivy:0.57.1
+alpine/k8s:1.31.2
+gcr.io/kaniko-project/executor:v1.23.2-debug
