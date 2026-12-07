@@ -1,0 +1,8 @@
+# Local runs and fast tests: in-memory H2 in PostgreSQL compatibility mode.
+# The same Flyway migrations run here, so the schema matches production.
+# Data is lost when the process stops.
+spring:
+  datasource:
+    url: jdbc:h2:mem:orchestrator;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1
+    username: sa
+    password: ""

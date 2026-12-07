@@ -99,3 +99,17 @@ Add `CostCenter = "lab"` to `default_tags` in `infra/terraform/envs/dev/versions
 
 Bump `kubernetes_version` from `1.31` to `1.32` and run `terraform plan`. Read the order: control plane first, then node group, then add-ons.
 **Say it:** "One minor version at a time: check deprecated APIs first, upgrade the control plane, then roll nodes behind PodDisruptionBudgets so services stay up, then the add-ons."
+
+## Drill 10: Schema migration with Flyway (and what happens when you skip it)
+
+Run Postgres and the orchestrator against it (commands in the README, "Run it"). Submit a need. Then:
+
+1. Add a field without a migration. Add `private String notes;` to `NeedEntity` and rebuild. Run `mvn -pl orchestrator-service -am verify`: the context fails to start with `Schema-validation: missing column [notes] in table [needs]`. That is `ddl-auto: validate` catching the drift before it ships.
+2. Add the migration. Create `orchestrator-service/src/main/resources/db/migration/V2__add_notes.sql` containing `ALTER TABLE needs ADD COLUMN notes VARCHAR(500);`. Rebuild and restart against the same database. The log shows `Migrating schema "public" to version "2 - add notes"`, and the need you submitted earlier is still there.
+3. Look at the history: `docker exec pg psql -U platformlab -d platformlab -c "select version, description, success from flyway_schema_history"`.
+4. Break the rule. Edit `V1__create_needs.sql` (add a comment line) and restart. Flyway refuses with a checksum mismatch: applied migrations are immutable. Revert the edit.
+5. Bypass the API: `docker exec pg psql -U platformlab -d platformlab -c "insert into needs values (gen_random_uuid(),'x','imagery','east',9,'TASKED',null,now())"`. The `CHECK` constraint rejects priority 9, so the database protects itself even from callers that skip validation.
+
+Revert your changes with `git checkout -- . && git clean -fd orchestrator-service`.
+**Say it:** "The schema lives in versioned migrations that run the same way on every environment, Hibernate only validates against them, and applied migrations are never edited, so dev, CI and prod can't drift apart."
+

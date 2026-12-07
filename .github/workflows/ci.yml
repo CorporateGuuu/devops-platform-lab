@@ -38,6 +38,26 @@ jobs:
           curl -fs -X POST localhost:8080/api/needs -H 'Content-Type: application/json' \
             -d '{"requester":"ci","productType":"imagery","region":"east","priority":1}' | grep -q TASKED
           docker rm -f orch
+      - name: Persistence smoke test (orchestrator + PostgreSQL, survives a restart)
+        run: |
+          docker network create lab
+          docker run -d --name pg --network lab -e POSTGRES_DB=platformlab \
+            -e POSTGRES_USER=platformlab -e POSTGRES_PASSWORD=ci-only postgres:16-alpine
+          for i in $(seq 1 30); do docker exec pg pg_isready -U platformlab -d platformlab && break; sleep 2; done
+          start_orch() {
+            docker run -d --name orch --network lab -p 8080:8080 -e SPRING_PROFILES_ACTIVE=postgres \
+              -e DB_URL=jdbc:postgresql://pg:5432/platformlab -e DB_USERNAME=platformlab \
+              -e DB_PASSWORD=ci-only orchestrator-service:ci
+            for i in $(seq 1 30); do curl -fs localhost:8080/actuator/health/readiness && return 0; sleep 2; done
+            docker logs orch; return 1
+          }
+          start_orch
+          id=$(curl -fs -X POST localhost:8080/api/needs -H 'Content-Type: application/json' \
+            -d '{"requester":"ci","productType":"report","region":"west","priority":1}' | jq -r .id)
+          docker rm -f orch && start_orch
+          curl -fs "localhost:8080/api/needs/$id" | grep -q TASKED
+          docker exec pg psql -U platformlab -d platformlab -tAc "select count(*) from needs" | grep -qx 1
+          docker rm -f orch pg
 
   helm:
     runs-on: ubuntu-latest

@@ -1,0 +1,11 @@
+# Real persistence. Connection details come from the environment (a Kubernetes
+# Secret in the cluster); nothing sensitive is baked into the image.
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/platformlab}
+    username: ${DB_USERNAME:platformlab}
+    password: ${DB_PASSWORD:}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:10}
+      # Fail fast at startup if the database is unreachable, so the pod never goes Ready.
+      initialization-fail-timeout: 1

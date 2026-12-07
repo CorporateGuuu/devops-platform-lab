@@ -15,7 +15,8 @@ The application is small on purpose. The point is everything around it: how code
 
 | Area | Path | What it shows |
 |---|---|---|
-| Aggregate build | `pom.xml`, `common/`, `*-service/` | Maven multi-module build, parent POM version management, dependency-convergence enforcement, 13 unit/integration tests |
+| Aggregate build | `pom.xml`, `common/`, `*-service/` | Maven multi-module build, parent POM version management, dependency-convergence enforcement, 19 unit/integration tests |
+| Persistence | `orchestrator-service/src/main/resources/db/migration/`, `NeedPersistencePostgresTest` | Spring Data JPA on PostgreSQL, schema owned by Flyway migrations (Hibernate only validates), Testcontainers integration test against real Postgres 16, `memory` profile (H2) for local runs, prod credentials from a Kubernetes Secret |
 | Containers | `Dockerfile` | One Dockerfile for every service, layered Spring Boot jars for cache-friendly builds, non-root, registry switchable for an internal mirror |
 | Kubernetes | `deploy/helm/platform-service/` | One reusable chart: probes, rolling updates, HPA, PDB, NetworkPolicy, read-only root FS, IRSA-ready service accounts |
 | Environments | `deploy/environments/{dev,prod}/` | Same image everywhere; only values differ per environment |
@@ -37,6 +38,20 @@ curl -s -X POST localhost:8080/api/needs -H 'Content-Type: application/json' \
   -d '{"requester":"analyst-1","productType":"imagery","region":"east","priority":2}'
 # -> {"status":"TASKED","supplier":"bravo",...}
 ```
+
+By default the orchestrator runs with the `memory` profile (in-memory H2, same Flyway migrations, data gone on restart). To persist to PostgreSQL:
+
+```bash
+docker network create lab
+docker run -d --name pg --network lab -e POSTGRES_DB=platformlab -e POSTGRES_USER=platformlab \
+  -e POSTGRES_PASSWORD=localdev postgres:16-alpine
+docker run -p 8080:8080 --network lab -e SPRING_PROFILES_ACTIVE=postgres \
+  -e DB_URL=jdbc:postgresql://pg:5432/platformlab -e DB_USERNAME=platformlab -e DB_PASSWORD=localdev \
+  orchestrator-service:dev
+curl -s 'localhost:8080/api/needs?region=east&status=TASKED'   # filter the status board
+```
+
+The Postgres integration test (`NeedPersistencePostgresTest`) starts its own container with Testcontainers. Without Docker it is skipped, not failed; CI always runs it, plus a smoke test that restarts the service and checks the data is still there.
 
 Deploy to any cluster (kind, minikube or EKS):
 

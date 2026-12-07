@@ -14,3 +14,23 @@ springConfig:
   logging:
     level:
       com.platformlab: INFO
+# Persistence: PostgreSQL (the RDS instance from infra/terraform). Credentials come
+# from a Secret synced from Secrets Manager (e.g. External Secrets), never from this file.
+env:
+  - name: SPRING_PROFILES_ACTIVE
+    value: postgres
+  - name: DB_URL
+    valueFrom:
+      secretKeyRef:
+        name: orchestrator-db
+        key: url
+  - name: DB_USERNAME
+    valueFrom:
+      secretKeyRef:
+        name: orchestrator-db
+        key: username
+  - name: DB_PASSWORD
+    valueFrom:
+      secretKeyRef:
+        name: orchestrator-db
+        key: password
