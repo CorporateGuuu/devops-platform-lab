@@ -86,5 +86,6 @@ Builds on the high side use `airgap/maven/settings-airgap.xml`, which mirrors **
 
 ## Learning material
 
+- [`docs/THE-FULL-PICTURE.md`](docs/THE-FULL-PICTURE.md): how a large cleared program fits together, from one commit to production on a disconnected network
 - [`docs/LAB-EXERCISES.md`](docs/LAB-EXERCISES.md): hands-on drills (break it, find it, fix it)
 - [`docs/INTERVIEW-PLAYBOOK.md`](docs/INTERVIEW-PLAYBOOK.md): how each piece maps to common platform/DevOps interview questions

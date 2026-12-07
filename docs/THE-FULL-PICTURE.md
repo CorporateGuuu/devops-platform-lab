@@ -1,0 +1,183 @@
+# The Full Picture
+
+How a large cleared software program actually fits together, from a developer's laptop to a running service on a disconnected network. Every piece links to the place in this repo where you can see it working.
+
+Read it top to bottom once. After that, each section stands on its own.
+
+---
+
+## 1. The shape of a big program
+
+A program like a geospatial intelligence platform is not one app. It's dozens of services (often 50 to 100) built by 100+ developers split into teams:
+
+| Team type | What they own | In this repo |
+|---|---|---|
+| UI | What analysts click on | (coming: Angular front end) |
+| Needs entry | Taking a request in and validating it | `orchestrator-service` → `POST /api/needs` |
+| Supplier orchestration | Deciding *who* fulfils a request and tasking them | `common/SupplierSelector`, `NeedController` |
+| Catalog / research | What can be requested | `catalog-service` |
+| Analytics / search | Finding and analysing data (Elasticsearch, Kinetica) | (coming: search service) |
+| **Framework / platform teams** | Everything below: builds, pipelines, clusters, databases, automation | almost everything else in this repo |
+
+The platform teams (CI, automation, databases, DevSecOps) are the ones you'd be on. Your "customers" are the other 150 developers. If the pipeline is slow or a cluster is broken, nobody ships.
+
+**Think of it like this:** the app teams build the cars. The platform team builds and runs the factory and the roads.
+
+---
+
+## 2. One change, start to finish
+
+Here's what happens when a developer changes one line in the orchestrator. Follow the numbers, because this is the answer to "walk me through how code gets to production."
+
+```
+ developer laptop
+   │ 1. git push
+   ▼
+ Git (GitLab / GitHub)
+   │ 2. pipeline starts (Jenkinsfile / .gitlab-ci.yml)
+   ▼
+ BUILD ── Maven aggregate build: parent pom builds every module in the right order
+   │       only changed modules on a PR (scripts/changed-modules.sh, mvn -pl … -am)
+   ▼
+ TEST ─── unit + integration tests (13+ in this repo)
+   ▼
+ SCAN ─── dependencies (CVEs), secrets, Helm/Terraform misconfig, the image itself
+   │       high/critical = build fails
+   ▼
+ PACKAGE  one image per service, tagged with the commit SHA (Dockerfile, Kaniko)
+   ▼
+ REGISTRY internal registry (on a disconnected network: Nexus/Harbor mirror)
+   ▼
+ DEPLOY DEV  helm upgrade --atomic → if pods don't get healthy, auto-rollback
+   ▼
+ APPROVAL    a human clicks "promote"
+   ▼
+ DEPLOY PROD same image, different values file (deploy/environments/prod/)
+```
+
+The three ideas that matter most:
+1. **Build once, deploy the same thing everywhere.** Prod runs the exact image dev tested. Only config changes.
+2. **Everything is automated and gated.** No one hand-copies jars to servers.
+3. **Every deploy can undo itself.** `--atomic` plus health probes means a bad release rolls itself back.
+
+---
+
+## 3. The aggregate build (what "Maven aggregate build" means)
+
+In the interview, the team described building many Java apps together. That's a **multi-module Maven build**:
+
+- `pom.xml` at the top is the **parent**. It lists the modules and pins every library version in one place.
+- `common/` is shared code. Both services depend on it.
+- Maven figures out the order: build `common` first, then the services that use it.
+
+Why it matters on a big program: if 80 apps each pick their own library versions, you get conflicts and security holes everywhere. One parent pom = one place to upgrade a library for everyone. The **enforcer plugin** in our parent pom fails the build if two libraries pull in conflicting versions (`dependencyConvergence`).
+
+The catch: building all 80 apps on every change is slow. So on a pull request we build **only what changed plus what depends on it**: `mvn -pl catalog-service -am`. Change `common/` and everything rebuilds, because everything uses it. See `scripts/changed-modules.sh`.
+
+---
+
+## 4. The air gap (why dependencies are the hard part)
+
+On a classified network there's **no internet**. Maven normally downloads libraries from Maven Central. On the high side it can't.
+
+So the question from the interview ("how did you get dependencies onto the network?") is really: *how do you move exactly the right files across, safely, without breaking builds?*
+
+The flow in `airgap/`:
+1. **Low side (internet):** run the build so Maven downloads everything into a clean folder.
+2. **Manifest:** list every file with its SHA-256 fingerprint.
+3. **Diff:** compare against what the high-side Nexus already has. Only move what's missing.
+4. **Bundle → transfer** (approved media / cross-domain process).
+5. **Verify:** recompute every fingerprint on the high side. One mismatch = reject the whole bundle.
+6. **Import** into Nexus. Builds use `settings-airgap.xml`, which points *every* download at Nexus, so nothing even tries the internet.
+
+Same for container images, using `skopeo` and digests.
+
+**Why the fingerprints matter:** a file that changed in transit (corruption or tampering) gets caught before it ever reaches a build.
+
+---
+
+## 5. Kubernetes, Helm, Rancher, EKS: who does what
+
+| Thing | Plain meaning |
+|---|---|
+| **Container (Docker)** | The app plus everything it needs, sealed in a box that runs the same everywhere |
+| **Kubernetes** | The system that runs hundreds of those boxes, restarts them when they die and spreads them across servers |
+| **EKS** | Amazon's hosted Kubernetes. Amazon runs the control plane; you run the worker nodes. Built here with `infra/terraform/modules/eks` |
+| **Rancher** | A management layer on top of many Kubernetes clusters: one screen to manage dev, test and prod clusters |
+| **Helm** | A templating tool: one chart, many services. `deploy/helm/platform-service` is used by *every* service, with a small values file per service |
+
+What our Helm chart gives every service, automatically:
+- **Probes:** startup (JVM is slow to boot), readiness (only get traffic when ready), liveness (restart if hung).
+- **Rolling update with zero unavailable:** new pods come up before old ones go down.
+- **PodDisruptionBudget:** when nodes are drained for patching, at least one pod stays up.
+- **HPA:** scale out when CPU is high.
+- **NetworkPolicy:** pods can only be called from where we allow.
+- **Non-root, read-only filesystem:** a compromised app can't do much.
+
+This is what "baseline Kubernetes configuration" meant in the automation-team description: making sure every one of the 80 apps gets these defaults without each team reinventing them.
+
+---
+
+## 6. Terraform vs. Ansible vs. "Java SDK provisioning code"
+
+The interview mentioned moving away from custom Java code that creates AWS resources. Here's why teams do that:
+
+| | Custom SDK code | Terraform | Ansible |
+|---|---|---|---|
+| Job | Create cloud resources by calling AWS APIs in Java | Create cloud resources from declared config | Configure what's *inside* servers |
+| See changes before applying | No | Yes, `terraform plan` | Yes, `--check` |
+| Knows what already exists | Only if you write that | Yes, the state file | Checks each time (idempotent) |
+| Add a tag to everything | Code change, test, release | One line: `default_tags` | n/a |
+
+Rule of thumb: **Terraform builds the house, Ansible furnishes the rooms.** See `infra/terraform/envs/dev/versions.tf` (`default_tags`) and `infra/ansible/roles/baseline`.
+
+Migration plan you can say in an interview: import existing resources into Terraform, run both side by side in one environment, compare, then retire the old code piece by piece.
+
+---
+
+## 7. Databases (Oracle, Postgres)
+
+Services need to remember things. The orchestrator now stores needs in **PostgreSQL**:
+- **Spring Data JPA** maps Java objects to tables.
+- **Flyway** applies versioned SQL migrations (`V1__…sql`, `V2__…sql`) in order, once each. Every environment's schema is built the same way, and you can see the history in git.
+- In AWS the database is **RDS** (`infra/terraform/modules/rds`), with the password generated and rotated by AWS Secrets Manager, never written in code.
+
+On a program with bare-metal Oracle and Postgres, the database team's work is the same idea: versioned schema changes, backups, and nobody hand-editing production tables.
+
+---
+
+## 8. How the work is planned (SAFe, PI planning, VersionOne)
+
+- **Sprint:** a fixed block of work (on the program described, 3 weeks).
+- **PI (Program Increment):** a group of sprints (often 4 to 5) planned together across all teams in **PI planning**, a big multi-day session where teams commit to what they'll deliver and map dependencies between teams.
+- **SAFe** is the framework that defines all that. **VersionOne** (and Jira) are the tools that track it.
+
+What it means for you day to day: your platform work shows up as stories other teams depend on ("CI team delivers the new pipeline template by sprint 3 so the UI team can onboard in sprint 4"). Hitting those dates matters as much as the code.
+
+---
+
+## 9. Your first 90 days on a platform team (what "you'll be learning" really means)
+
+Nobody understands a 100-developer program on day one. Here's the order that makes it click faster:
+
+1. **Week 1–2:** follow one change end to end, exactly like section 2. Ask someone to show you a real pipeline run and the repo it came from.
+2. **Week 2–4:** map the environments: which clusters exist, what's dev/test/prod, where the registry and Nexus live, how things cross the air gap.
+3. **Month 2:** own something small: one pipeline fix, one Helm default, one Terraform module.
+4. **Month 3:** improve something measurable: build time, a flaky test, a manual step you automated.
+
+If you can draw section 2 for *their* system on a whiteboard by day 30, you're ahead of most people.
+
+---
+
+## Where each piece lives
+
+| You hear… | Look at… |
+|---|---|
+| "aggregate build" | `pom.xml`, `scripts/changed-modules.sh` |
+| "air-gapped / disconnected" | `airgap/`, `airgap/maven/settings-airgap.xml` |
+| "Helm deployments / baseline config" | `deploy/helm/platform-service/` |
+| "EKS" | `infra/terraform/modules/eks/` |
+| "Terraform / Ansible refactor" | `infra/terraform/`, `infra/ansible/` |
+| "CI / Jenkins / GitLab" | `Jenkinsfile`, `.gitlab-ci.yml`, `.github/workflows/ci.yml` |
+| "Postgres / database team" | `orchestrator-service` (JPA + Flyway), `infra/terraform/modules/rds/` |
+| "supplier orchestration" | `common/SupplierSelector.java`, `NeedController.java` |
