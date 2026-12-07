@@ -23,6 +23,11 @@ jobs:
           cache: maven
       - name: Build and test (aggregate build)
         run: mvn -B -ntp verify
+      - name: Fail if the PostgreSQL integration test was skipped
+        # It skips without Docker on laptops; in CI a skip means it didn't really run.
+        run: |
+          report=orchestrator-service/target/surefire-reports/TEST-com.platformlab.orchestrator.NeedPersistencePostgresTest.xml
+          grep -q 'skipped="0"' "$report" || { echo "Postgres integration test was skipped"; exit 1; }
       - name: Build container images
         run: |
           for svc in catalog-service orchestrator-service; do

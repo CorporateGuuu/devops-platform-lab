@@ -31,6 +31,9 @@
   <properties>
     <java.version>21</java.version>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <!-- Boot 3.4.1 ships Testcontainers 1.20.4, which can't talk to Docker Engine 29
+         (as on current GitHub runners) and silently skips the container tests. -->
+    <testcontainers.version>1.21.4</testcontainers.version>
   </properties>
 
   <dependencyManagement>
