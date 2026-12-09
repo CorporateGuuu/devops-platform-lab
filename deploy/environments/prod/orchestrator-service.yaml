@@ -34,3 +34,19 @@ env:
       secretKeyRef:
         name: orchestrator-db
         key: password
+# Observability: prod keeps 10% of traces (cost) and pages sooner on errors than the default.
+metrics:
+  serviceMonitor:
+    enabled: true
+    labels:
+      release: kube-prometheus-stack
+  prometheusRule:
+    enabled: true
+    labels:
+      release: kube-prometheus-stack
+    errorRateThreshold: 0.02
+  dashboard:
+    enabled: true
+tracing:
+  otlpEndpoint: http://otel-collector.observability:4318/v1/traces
+  samplingProbability: "0.1"

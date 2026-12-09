@@ -1,0 +1,60 @@
+{{- if .Values.metrics.prometheusRule.enabled }}
+{{- $name := include "platform-service.name" . }}
+{{- /* job = the Service name (the ServiceMonitor default); namespace keeps dev and prod apart. */}}
+{{- $sel := printf "job=%q,namespace=%q" $name .Release.Namespace }}
+{{- /* Probe and scrape traffic would dilute the numbers, so alerts only look at the API. */}}
+{{- $api := printf "%s,uri!~%q" $sel "/actuator.*" }}
+# Alert rules the Prometheus Operator loads into Prometheus. Alertmanager then routes them.
+# {{`{{ $value }}`}} below is Prometheus templating, escaped so Helm leaves it alone.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "platform-service.labels" . | nindent 4 }}
+    {{- with .Values.metrics.prometheusRule.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  groups:
+    - name: {{ $name }}.slo
+      rules:
+        - alert: PlatformServiceHighErrorRate
+          expr: |
+            sum(rate(http_server_requests_seconds_count{ {{- $api }},status=~"5.."}[5m]))
+              /
+            sum(rate(http_server_requests_seconds_count{ {{- $api }}}[5m]))
+              > {{ .Values.metrics.prometheusRule.errorRateThreshold }}
+          for: 5m
+          labels:
+            severity: critical
+            service: {{ $name }}
+          annotations:
+            summary: "{{ $name }} is failing more than {{ mulf .Values.metrics.prometheusRule.errorRateThreshold 100 | printf "%g" }}% of API requests"
+            description: "5xx ratio over 5m is {{`{{ $value | humanizePercentage }}`}}. Check recent deploys and the service logs by trace ID."
+        - alert: PlatformServiceHighLatencyP95
+          expr: |
+            histogram_quantile(0.95,
+              sum by (le) (rate(http_server_requests_seconds_bucket{ {{- $api }}}[5m]))
+            ) > {{ .Values.metrics.prometheusRule.latencyP95ThresholdSeconds }}
+          for: 10m
+          labels:
+            severity: warning
+            service: {{ $name }}
+          annotations:
+            summary: "{{ $name }} p95 latency is above {{ .Values.metrics.prometheusRule.latencyP95ThresholdSeconds }}s"
+            description: "p95 over 5m is {{`{{ $value | humanizeDuration }}`}}. Slow database or supplier calls are the usual cause; open a slow trace."
+        - alert: PlatformServiceDown
+          # absent() catches the case where every pod is gone and no "up" series is left to be 0.
+          expr: |
+            sum(up{ {{- $sel }}}) == 0
+              or
+            absent(up{ {{- $sel }}})
+          for: 5m
+          labels:
+            severity: critical
+            service: {{ $name }}
+          annotations:
+            summary: "Prometheus cannot scrape any {{ $name }} pod"
+            description: "No healthy scrape target for 5m: pods down, NetworkPolicy blocking the monitoring namespace, or the ServiceMonitor selector no longer matches."
+{{- end }}

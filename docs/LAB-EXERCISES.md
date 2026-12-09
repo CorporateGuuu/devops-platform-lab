@@ -113,3 +113,15 @@ Run Postgres and the orchestrator against it (commands in the README, "Run it").
 Revert your changes with `git checkout -- . && git clean -fd orchestrator-service`.
 **Say it:** "The schema lives in versioned migrations that run the same way on every environment, Hibernate only validates against them, and applied migrations are never edited, so dev, CI and prod can't drift apart."
 
+## Drill 11: Metrics, trace IDs and alerts you can test
+
+No cluster needed. Build once with `mvn -B -ntp verify`, then:
+
+1. **Read the metrics.** `java -jar orchestrator-service/target/orchestrator-service.jar`, submit one fillable and one unfillable need (README, "Run it"; use region `north` for the second), then `curl -s localhost:8080/actuator/prometheus | grep -E '^needs_submitted|seconds_count.*api/needs'`. Find the 201 and the 422 lines, and the two `needs_submitted_total` series.
+2. **Follow a trace ID.** In the app's console output, find the `NeedController` line. The `[32 hex chars-16 hex chars]` part is the trace and span ID. Restart with `TRACING_SAMPLING_PROBABILITY=0.0` and submit again: the ID is still there. Sampling decides what is *exported*, not whether a request is correlated.
+3. **Collector down.** Restart with `MANAGEMENT_OTLP_TRACING_ENDPOINT=http://localhost:4318/v1/traces TRACING_SAMPLING_PROBABILITY=1.0` (nothing listens on 4318). Submit a need: you still get a 201, and a few seconds later the log says `Failed to export spans`. Tracing problems never take the service down.
+4. **Test the alerts.** Get `helm` and `promtool` (the CI job shows the download), then run `scripts/check-alert-rules.sh`: `SUCCESS`. Now edit `metrics.prometheusRule.errorRateThreshold` in `deploy/helm/platform-service/values.yaml` from `0.05` to `0.2` and run it again: test 2 fails, because 10% errors no longer trip the alert. Revert.
+5. **Feel the cardinality problem.** In `NeedController.countSubmission`, add `.tag("productType", ...)` using the request's product type (pass it in), rebuild, and submit 30 needs with product types `x1`…`x30` in a loop. Count the series: `curl -s localhost:8080/actuator/prometheus | grep -c '^needs_submitted_total'`. Every distinct value is a new time series held in Prometheus memory forever. Revert with `git checkout -- .`.
+6. **(With a cluster running kube-prometheus-stack)** Install with the dev values file, open Prometheus → Status → Targets and see the pods. Then set `--set metrics.prometheusNamespace=nowhere` and upgrade: the targets go down while the pods stay healthy, and `PlatformServiceDown` goes pending, then firing after 5 minutes.
+
+**Say it:** "Metrics tell me something's wrong, traces tell me where, logs tell me why, and the trace ID ties the three together. I alert on what users feel, error rate and latency, plus a dead-man's check with `absent()`, and I unit-test the alert rules so they can't silently rot."

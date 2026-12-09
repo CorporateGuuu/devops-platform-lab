@@ -15,8 +15,9 @@ The application is small on purpose. The point is everything around it: how code
 
 | Area | Path | What it shows |
 |---|---|---|
-| Aggregate build | `pom.xml`, `common/`, `*-service/` | Maven multi-module build, parent POM version management, dependency-convergence enforcement, 19 unit/integration tests |
+| Aggregate build | `pom.xml`, `common/`, `*-service/` | Maven multi-module build, parent POM version management, dependency-convergence enforcement, 22 unit/integration tests |
 | Persistence | `orchestrator-service/src/main/resources/db/migration/`, `NeedPersistencePostgresTest` | Spring Data JPA on PostgreSQL, schema owned by Flyway migrations (Hibernate only validates), Testcontainers integration test against real Postgres 16, `memory` profile (H2) for local runs, prod credentials from a Kubernetes Secret |
+| Observability | `deploy/helm/platform-service/templates/{servicemonitor,prometheusrule,dashboard}.yaml`, `files/grafana-dashboard.json`, `deploy/observability/` | Micrometer Prometheus endpoint with latency histograms and a business counter, OpenTelemetry tracing (OTLP export, trace IDs in every log line), ServiceMonitor, alert rules for 5xx rate / p95 latency / no targets, unit-tested with `promtool test rules` in CI, Grafana dashboard shipped as a ConfigMap |
 | Containers | `Dockerfile` | One Dockerfile for every service, layered Spring Boot jars for cache-friendly builds, non-root, registry switchable for an internal mirror |
 | Kubernetes | `deploy/helm/platform-service/` | One reusable chart: probes, rolling updates, HPA, PDB, NetworkPolicy, read-only root FS, IRSA-ready service accounts |
 | Environments | `deploy/environments/{dev,prod}/` | Same image everywhere; only values differ per environment |
@@ -49,6 +50,14 @@ docker run -p 8080:8080 --network lab -e SPRING_PROFILES_ACTIVE=postgres \
   -e DB_URL=jdbc:postgresql://pg:5432/platformlab -e DB_USERNAME=platformlab -e DB_PASSWORD=localdev \
   orchestrator-service:dev
 curl -s 'localhost:8080/api/needs?region=east&status=TASKED'   # filter the status board
+```
+
+Metrics and tracing:
+
+```bash
+curl -s localhost:8080/actuator/prometheus | grep -E '^needs_submitted|http_server_requests_seconds_count'
+docker logs <container> | grep NeedController     # [traceId-spanId] on every line
+scripts/check-alert-rules.sh                       # promtool: alert rules parse and fire on test data
 ```
 
 The Postgres integration test (`NeedPersistencePostgresTest`) starts its own container with Testcontainers. Without Docker it is skipped, not failed; CI always runs it, plus a smoke test that restarts the service and checks the data is still there.
@@ -87,5 +96,6 @@ Builds on the high side use `airgap/maven/settings-airgap.xml`, which mirrors **
 ## Learning material
 
 - [`docs/THE-FULL-PICTURE.md`](docs/THE-FULL-PICTURE.md): how a large cleared program fits together, from one commit to production on a disconnected network
+- [`docs/learn/`](docs/learn/): one plain-language guide per milestone (what it is, why, how it flows here, what breaks, how to say it), starting with [`02-observability.md`](docs/learn/02-observability.md)
 - [`docs/LAB-EXERCISES.md`](docs/LAB-EXERCISES.md): hands-on drills (break it, find it, fix it)
 - [`docs/INTERVIEW-PLAYBOOK.md`](docs/INTERVIEW-PLAYBOOK.md): how each piece maps to common platform/DevOps interview questions

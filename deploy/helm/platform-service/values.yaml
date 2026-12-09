@@ -50,3 +50,34 @@ networkPolicy:
   enabled: true
   # Namespaces allowed to call this service (in addition to its own namespace).
   allowFromNamespaces: []
+
+# --- Observability -----------------------------------------------------------
+# The ServiceMonitor, PrometheusRule and dashboard need the Prometheus Operator
+# (kube-prometheus-stack) CRDs and Grafana's dashboard sidecar in the cluster,
+# so they are off by default and switched on per environment.
+metrics:
+  # Namespace Prometheus runs in; the NetworkPolicy lets it in to scrape.
+  prometheusNamespace: monitoring
+  serviceMonitor:
+    enabled: false
+    interval: 30s
+    # kube-prometheus-stack only selects ServiceMonitors carrying its release label.
+    labels: {}
+  prometheusRule:
+    enabled: false
+    labels: {}
+    # Fire when more than this share of API requests return 5xx for 5 minutes.
+    errorRateThreshold: 0.05
+    # Fire when the API's 95th-percentile latency stays above this for 10 minutes.
+    latencyP95ThresholdSeconds: 0.5
+  dashboard:
+    enabled: false
+    # Grafana's sidecar loads every ConfigMap with this label as a dashboard.
+    labels:
+      grafana_dashboard: "1"
+
+tracing:
+  # OTLP/HTTP traces endpoint, usually an OpenTelemetry Collector that forwards to
+  # Tempo/Jaeger/X-Ray. Empty = trace IDs still go in logs, but spans aren't exported.
+  otlpEndpoint: ""
+  samplingProbability: "0.1"

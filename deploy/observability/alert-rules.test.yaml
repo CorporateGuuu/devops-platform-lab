@@ -1,0 +1,123 @@
+# Unit tests for the alert rules in deploy/helm/platform-service/templates/prometheusrule.yaml
+# (chart defaults: 5% error threshold, 0.5s p95). Run with scripts/check-alert-rules.sh.
+# input_series notation: 'start+stepxN' = a counter that grows by "step" every interval, N times.
+rule_files:
+  - rendered-rules.yaml
+
+evaluation_interval: 1m
+
+tests:
+  # 1. Healthy service: low errors, fast responses, target up -> no alerts.
+  - interval: 1m
+    input_series:
+      - series: 'up{job="orchestrator-service",namespace="lab"}'
+        values: '1x20'
+      - series: 'http_server_requests_seconds_count{job="orchestrator-service",namespace="lab",uri="/api/needs",status="201"}'
+        values: '0+99x20'
+      - series: 'http_server_requests_seconds_count{job="orchestrator-service",namespace="lab",uri="/api/needs",status="500"}'
+        values: '0+1x20'
+      - series: 'http_server_requests_seconds_bucket{job="orchestrator-service",namespace="lab",uri="/api/needs",le="0.1"}'
+        values: '0+100x20'
+      - series: 'http_server_requests_seconds_bucket{job="orchestrator-service",namespace="lab",uri="/api/needs",le="+Inf"}'
+        values: '0+100x20'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: PlatformServiceHighErrorRate
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: PlatformServiceHighLatencyP95
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: PlatformServiceDown
+        exp_alerts: []
+
+  # 2. 10% of API calls fail. Health-check 500s are ignored (uri=/actuator/...).
+  - interval: 1m
+    input_series:
+      - series: 'up{job="orchestrator-service",namespace="lab"}'
+        values: '1x20'
+      - series: 'http_server_requests_seconds_count{job="orchestrator-service",namespace="lab",uri="/api/needs",status="201"}'
+        values: '0+90x20'
+      - series: 'http_server_requests_seconds_count{job="orchestrator-service",namespace="lab",uri="/api/needs",status="500"}'
+        values: '0+10x20'
+      - series: 'http_server_requests_seconds_count{job="orchestrator-service",namespace="lab",uri="/actuator/health/**",status="503"}'
+        values: '0+1000x20'
+    alert_rule_test:
+      # Pending, not yet firing: the condition must hold for the full 5m "for" window.
+      - eval_time: 4m
+        alertname: PlatformServiceHighErrorRate
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: PlatformServiceHighErrorRate
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              service: orchestrator-service
+            exp_annotations:
+              summary: "orchestrator-service is failing more than 5% of API requests"
+              description: "5xx ratio over 5m is 10%. Check recent deploys and the service logs by trace ID."
+
+  # 3. Every request takes between 0.5s and 1s -> p95 is about 0.98s.
+  - interval: 1m
+    input_series:
+      - series: 'up{job="orchestrator-service",namespace="lab"}'
+        values: '1x20'
+      - series: 'http_server_requests_seconds_bucket{job="orchestrator-service",namespace="lab",uri="/api/needs",le="0.5"}'
+        values: '0x20'
+      - series: 'http_server_requests_seconds_bucket{job="orchestrator-service",namespace="lab",uri="/api/needs",le="1.0"}'
+        values: '0+60x20'
+      - series: 'http_server_requests_seconds_bucket{job="orchestrator-service",namespace="lab",uri="/api/needs",le="+Inf"}'
+        values: '0+60x20'
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: PlatformServiceHighLatencyP95
+        exp_alerts: []
+      - eval_time: 16m
+        alertname: PlatformServiceHighLatencyP95
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              service: orchestrator-service
+            exp_annotations:
+              summary: "orchestrator-service p95 latency is above 0.5s"
+              description: "p95 over 5m is 975ms. Slow database or supplier calls are the usual cause; open a slow trace."
+
+  # 4a. Pods exist but cannot be scraped (e.g. NetworkPolicy blocks Prometheus).
+  - interval: 1m
+    input_series:
+      - series: 'up{job="orchestrator-service",namespace="lab",pod="a"}'
+        values: '0x10'
+      - series: 'up{job="orchestrator-service",namespace="lab",pod="b"}'
+        values: '0x10'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: PlatformServiceDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              service: orchestrator-service
+            exp_annotations:
+              summary: "Prometheus cannot scrape any orchestrator-service pod"
+              description: >-
+                No healthy scrape target for 5m: pods down, NetworkPolicy blocking the monitoring namespace,
+                or the ServiceMonitor selector no longer matches.
+
+  # 4b. No targets at all (deployment scaled to zero, selector broken): absent() catches it.
+  - interval: 1m
+    input_series:
+      - series: 'up{job="some-other-service",namespace="lab"}'
+        values: '1x10'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: PlatformServiceDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              service: orchestrator-service
+              job: orchestrator-service
+              namespace: lab
+            exp_annotations:
+              summary: "Prometheus cannot scrape any orchestrator-service pod"
+              description: >-
+                No healthy scrape target for 5m: pods down, NetworkPolicy blocking the monitoring namespace,
+                or the ServiceMonitor selector no longer matches.

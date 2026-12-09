@@ -53,6 +53,9 @@ Here's what happens when a developer changes one line in the orchestrator. Follo
  APPROVAL    a human clicks "promote"
    ▼
  DEPLOY PROD same image, different values file (deploy/environments/prod/)
+   ▼
+ OBSERVE    Prometheus scrapes /actuator/prometheus, alerts fire on 5xx rate / p95 latency /
+            no pods up, Grafana shows it, traces show where a slow request spent its time
 ```
 
 The three ideas that matter most:
@@ -146,6 +149,19 @@ On a program with bare-metal Oracle and Postgres, the database team's work is th
 
 ---
 
+## 7a. Watching it run (observability)
+
+Once code is in production, the question becomes "is it working, and if not, where?" Every service in the lab now answers that the same way, because it's built into the shared chart rather than left to each team:
+
+- **Metrics** (Micrometer → Prometheus): each pod serves numbers at `/actuator/prometheus`: request counts and latency buckets per endpoint and status, JVM memory, and one business number, `needs_submitted_total{outcome,supplier}`. Prometheus pulls them every 30 seconds.
+- **Traces** (OpenTelemetry): each request gets a trace ID that is written into every log line and passed to the next service. A sample of traces is sent to a collector, so you can open one slow request and see which step was slow.
+- **Alerts** (PrometheusRule): error rate, p95 latency, and "Prometheus can't see any pod". They're tested with `promtool` in CI like code.
+- **Dashboards** (Grafana, from a ConfigMap): one per service per namespace, versioned in Git.
+
+The platform team's part is the plumbing: the chart templates, the NetworkPolicy hole for the monitoring namespace, the label that makes Prometheus pick the ServiceMonitor up, sane default thresholds. App teams just get it. Full walkthrough: [`docs/learn/02-observability.md`](learn/02-observability.md).
+
+---
+
 ## 8. How the work is planned (SAFe, PI planning, VersionOne)
 
 - **Sprint:** a fixed block of work (on the program described, 3 weeks).
@@ -180,4 +196,6 @@ If you can draw section 2 for *their* system on a whiteboard by day 30, you're a
 | "Terraform / Ansible refactor" | `infra/terraform/`, `infra/ansible/` |
 | "CI / Jenkins / GitLab" | `Jenkinsfile`, `.gitlab-ci.yml`, `.github/workflows/ci.yml` |
 | "Postgres / database team" | `orchestrator-service` (JPA + Flyway), `infra/terraform/modules/rds/` |
+| "monitoring / observability / Prometheus / Grafana" | `templates/servicemonitor.yaml`, `templates/prometheusrule.yaml`, `files/grafana-dashboard.json`, `deploy/observability/`, `management:` in each `application.yml` |
+| "tracing / OpenTelemetry" | `micrometer-tracing-bridge-otel` in the service POMs, `tracing:` in the chart values |
 | "supplier orchestration" | `common/SupplierSelector.java`, `NeedController.java` |

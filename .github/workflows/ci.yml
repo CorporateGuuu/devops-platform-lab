@@ -42,6 +42,12 @@ jobs:
           done
           curl -fs -X POST localhost:8080/api/needs -H 'Content-Type: application/json' \
             -d '{"requester":"ci","productType":"imagery","region":"east","priority":1}' | grep -q TASKED
+          # What Prometheus will scrape: the business counter and the latency histogram.
+          curl -fs localhost:8080/actuator/prometheus > metrics.txt
+          grep -q 'needs_submitted_total{application="orchestrator-service",outcome="tasked",supplier="bravo"} 1.0' metrics.txt
+          grep -q 'http_server_requests_seconds_bucket{.*uri="/api/needs"' metrics.txt
+          # Every log line written while handling the request carries [traceId-spanId].
+          docker logs orch 2>&1 | grep -E '\[[0-9a-f]{32}-[0-9a-f]{16}\].*NeedController'
           docker rm -f orch
       - name: Persistence smoke test (orchestrator + PostgreSQL, survives a restart)
         run: |
@@ -80,6 +86,18 @@ jobs:
               helm template "$(basename "$f" .yaml)" deploy/helm/platform-service -f "$f" > /dev/null
             done
           done
+      - name: Grafana dashboard is valid JSON in every environment
+        run: |
+          for f in deploy/environments/*/*.yaml; do
+            helm template "$(basename "$f" .yaml)" deploy/helm/platform-service -f "$f" \
+              --show-only templates/dashboard.yaml | yq '.data[]' | jq -e '.panels | length > 0' > /dev/null
+          done
+      - name: Install promtool
+        run: |
+          curl -sSfL https://github.com/prometheus/prometheus/releases/download/v2.54.1/prometheus-2.54.1.linux-amd64.tar.gz \
+            | tar xz --strip-components=1 -C /usr/local/bin prometheus-2.54.1.linux-amd64/promtool
+      - name: Alert rules parse and fire on test data (promtool unit tests)
+        run: scripts/check-alert-rules.sh
 
   terraform:
     runs-on: ubuntu-latest

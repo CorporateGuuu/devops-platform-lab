@@ -3,7 +3,11 @@ package com.platformlab.orchestrator;
 import com.platformlab.common.NeedStatus;
 import com.platformlab.common.Supplier;
 import com.platformlab.common.SupplierSelector;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.validation.Valid;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -35,12 +39,16 @@ import java.util.UUID;
 @RequestMapping("/api/needs")
 class NeedController {
 
+    private static final Logger log = LoggerFactory.getLogger(NeedController.class);
+
     private final SupplierProperties registry;
     private final NeedRepository needs;
+    private final MeterRegistry meters;
 
-    NeedController(SupplierProperties registry, NeedRepository needs) {
+    NeedController(SupplierProperties registry, NeedRepository needs, MeterRegistry meters) {
         this.registry = registry;
         this.needs = needs;
+        this.meters = meters;
     }
 
     // Size limits match the column lengths in V1__create_needs.sql.
@@ -76,6 +84,12 @@ class NeedController {
                 // Microsecond precision: what PostgreSQL's timestamptz stores, so reads match writes.
                 Instant.now().truncatedTo(ChronoUnit.MICROS)));
 
+        countSubmission(supplier);
+        // Spring Boot prefixes this line with [traceId-spanId], so a log search for one
+        // trace ID finds every line written while handling this request.
+        log.info("need {} for {} in {} -> {}", saved.getId(), saved.getProductType(), saved.getRegion(),
+                supplier.map(Supplier::name).orElse("UNFULFILLABLE"));
+
         // 201 when tasked; 422 tells the caller the request was valid but nobody can fill it.
         HttpStatus status = supplier.isPresent() ? HttpStatus.CREATED : HttpStatus.UNPROCESSABLE_ENTITY;
         return ResponseEntity.status(status).body(Need.from(saved));
@@ -103,6 +117,22 @@ class NeedController {
                 .map(Need::from)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
+    }
+
+    /**
+     * Business metric: exported as {@code needs_submitted_total{outcome,supplier}}.
+     * HTTP metrics already say how fast and how often we fail; this says whether the
+     * mission is being served. Tags only use bounded values (two outcomes, the supplier
+     * registry): tagging with free-text input such as productType would let callers
+     * create unlimited time series and overload Prometheus.
+     */
+    private void countSubmission(Optional<Supplier> supplier) {
+        Counter.builder("needs.submitted")
+                .description("Needs submitted, by outcome and the supplier that was tasked")
+                .tag("outcome", supplier.isPresent() ? "tasked" : "unfulfillable")
+                .tag("supplier", supplier.map(Supplier::name).orElse("none"))
+                .register(meters)
+                .increment();
     }
 
     private static Optional<UUID> parseId(String id) {

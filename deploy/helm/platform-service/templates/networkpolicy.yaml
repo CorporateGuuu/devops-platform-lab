@@ -21,4 +21,13 @@ spec:
         {{- end }}
       ports:
         - port: http
+    {{- if .Values.metrics.serviceMonitor.enabled }}
+    # Default-deny would otherwise block Prometheus too, and the service would look "down".
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.metrics.prometheusNamespace }}
+      ports:
+        - port: http
+    {{- end }}
 {{- end }}

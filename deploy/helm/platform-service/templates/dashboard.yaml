@@ -1,0 +1,15 @@
+{{- if .Values.metrics.dashboard.enabled }}
+{{- $name := include "platform-service.name" . }}
+# Grafana's sidecar watches for ConfigMaps with the dashboard label and loads the JSON inside,
+# so dashboards ship with the service (versioned in Git) instead of being clicked together by hand.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-dashboard
+  labels:
+    {{- include "platform-service.labels" . | nindent 4 }}
+    {{- toYaml .Values.metrics.dashboard.labels | nindent 4 }}
+data:
+  {{ $name }}.json: |-
+    {{- .Files.Get "files/grafana-dashboard.json" | replace "__SERVICE__" $name | replace "__NAMESPACE__" .Release.Namespace | nindent 4 }}
+{{- end }}

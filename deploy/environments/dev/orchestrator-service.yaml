@@ -10,3 +10,18 @@ springConfig:
   logging:
     level:
       com.platformlab: DEBUG
+# Observability: scrape, alert and dashboard. Dev samples every trace to make debugging easy.
+metrics:
+  serviceMonitor:
+    enabled: true
+    labels:
+      release: kube-prometheus-stack
+  prometheusRule:
+    enabled: true
+    labels:
+      release: kube-prometheus-stack
+  dashboard:
+    enabled: true
+tracing:
+  otlpEndpoint: http://otel-collector.observability:4318/v1/traces
+  samplingProbability: "1.0"

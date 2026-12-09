@@ -27,6 +27,22 @@ management:
     health:
       probes:
         enabled: true
+  metrics:
+    tags:
+      # Every series carries the service name, so one dashboard can filter across services.
+      application: ${spring.application.name}
+    distribution:
+      # Publish latency histogram buckets (not pre-computed percentiles): buckets can be
+      # summed across pods, so Prometheus can compute a true p95 for the whole service.
+      percentiles-histogram:
+        http.server.requests: true
+  # Spans are only exported when MANAGEMENT_OTLP_TRACING_ENDPOINT is set (the Helm chart sets it
+  # from tracing.otlpEndpoint), e.g. http://otel-collector.observability:4318/v1/traces.
+  # Without it, trace and span IDs are still created and written into every log line.
+  tracing:
+    sampling:
+      # Keep 10% of traces by default; raise it in dev, lower it under heavy load.
+      probability: ${TRACING_SAMPLING_PROBABILITY:0.1}
 
 orchestrator:
   suppliers:
