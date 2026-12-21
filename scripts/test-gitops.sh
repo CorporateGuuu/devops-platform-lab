@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # CI smoke test. Use the checked-out revision and a local image in a fresh cluster.
 set -euo pipefail
+trap 'echo "Failed at ${BASH_SOURCE[0]}:$LINENO" >&2' ERR
 cd "$(git rev-parse --show-toplevel)"
 kind create cluster --name gitops-lab --wait 120s
 trap 'kind delete cluster --name gitops-lab' EXIT

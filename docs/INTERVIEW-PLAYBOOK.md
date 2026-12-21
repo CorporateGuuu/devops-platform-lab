@@ -20,6 +20,10 @@ Common platform / DevOps / CI questions, with full answers tied to something in 
 
 "One reusable chart for every Spring Boot service, so all services get the same standards: startup, liveness and readiness probes on the actuator endpoints, rolling updates with zero unavailable, a PodDisruptionBudget so node drains don't take a service down, an HPA, a default-deny NetworkPolicy, non-root with a read-only root filesystem, and a service account ready for IRSA. Each service and environment is just a small values file. Config changes roll the pods automatically because I put a checksum of the ConfigMap on the pod template."
 
+### "How would you handle configuration drift with GitOps?"
+
+“In my practice lab, I use Argo CD to compare the live cluster with Helm resources rendered from Git. I can demonstrate drift by scaling the dev catalog to two replicas. Git says one, so self-healing restores one. If two is the right number, I change the dev values in a PR. For production I review the same image tag and the rendered changes before a manual sync. If the release goes wrong, I revert the Git change, sync that revision and check that the pods are healthy.”
+
 ### "What's IRSA and why use it?"
 
 "IAM Roles for Service Accounts. EKS has an OIDC provider, and you create an IAM role that trusts one specific Kubernetes service account. Only pods using that service account get those AWS permissions. The alternative is putting permissions on the node role, where every pod on that node gets them. In my Terraform, the EBS CSI driver gets its own IRSA role scoped to `kube-system:ebs-csi-controller-sa` and nothing else."

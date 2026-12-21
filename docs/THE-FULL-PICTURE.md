@@ -121,6 +121,14 @@ This is what "baseline Kubernetes configuration" meant in the automation-team de
 
 ---
 
+## 5a. Who keeps the deployment in sync?
+
+Section 2 follows the direct Helm pipeline. In the [GitOps exercise](learn/04-gitops.md), CI checks the build and a reviewer approves an image tag in Git. Argo CD runs inside the cluster and repeatedly compares the rendered Helm resources with live Kubernetes objects. This lets the platform team see when a manual change has taken a service away from its reviewed configuration.
+
+The lab isolates the two approaches. Argo CD automatically repairs drift in `gitops-dev` and waits for a manual sync in `gitops-prod`. The project and four Application definitions live in `deploy/argocd/`. For a rollback, revert the release change in Git and verify both sync status and workload health.
+
+---
+
 ## 6. Terraform vs. Ansible vs. "Java SDK provisioning code"
 
 The interview mentioned moving away from custom Java code that creates AWS resources. Here's why teams do that:
@@ -192,6 +200,7 @@ If you can draw section 2 for *their* system on a whiteboard by day 30, you're a
 | "aggregate build" | `pom.xml`, `scripts/changed-modules.sh` |
 | "air-gapped / disconnected" | `airgap/`, `airgap/maven/settings-airgap.xml` |
 | "Helm deployments / baseline config" | `deploy/helm/platform-service/` |
+| "GitOps / Argo CD / drift" | `deploy/argocd/`, `scripts/test-gitops.sh`, [GitOps guide](learn/04-gitops.md) |
 | "EKS" | `infra/terraform/modules/eks/` |
 | "Terraform / Ansible refactor" | `infra/terraform/`, `infra/ansible/` |
 | "CI / Jenkins / GitLab" | `Jenkinsfile`, `.gitlab-ci.yml`, `.github/workflows/ci.yml` |

@@ -2,6 +2,7 @@
 # Bootstrap a fresh, disposable kind cluster. The monitoring CRDs only provide
 # API types. Install kube-prometheus-stack separately to collect metrics.
 set -euo pipefail
+trap 'echo "Failed at ${BASH_SOURCE[0]}:$LINENO" >&2' ERR
 cd "$(git rev-parse --show-toplevel)"
 if [[ "$(kubectl config current-context)" != kind-gitops-lab ]]; then
   echo "Select the disposable kind-gitops-lab context first." >&2

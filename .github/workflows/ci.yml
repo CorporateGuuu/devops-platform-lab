@@ -122,10 +122,18 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
-      - name: Build catalog and exercise Argo CD self-healing in kind
+      - name: Build catalog for the GitOps test
+        run: mvn -B -ntp -pl catalog-service -am package
+      - name: Exercise Argo CD self-healing in kind
+        shell: bash
         run: |
-          mvn -B -ntp -pl catalog-service -am package
-          scripts/test-gitops.sh
+          log="$RUNNER_TEMP/gitops.log"
+          if ! scripts/test-gitops.sh 2>&1 | tee "$log"; then
+            grep -Ei 'error|failed|invalid|denied|not found|not recognized' "$log" | tail -8 | while IFS= read -r line; do
+              echo "::error title=GitOps smoke test::${line:0:500}"
+            done
+            exit 1
+          fi
 
   terraform:
     runs-on: ubuntu-latest
