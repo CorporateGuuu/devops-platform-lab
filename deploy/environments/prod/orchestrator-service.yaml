@@ -1,5 +1,6 @@
 # Prod: autoscaled, IRSA role, ingress only from the gateway namespace.
 image:
+  tag: "9fdf0e1e691a"
   repository: orchestrator-service
 serviceAccount:
   annotations:

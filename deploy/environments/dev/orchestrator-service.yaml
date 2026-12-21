@@ -1,5 +1,6 @@
 # Dev: one replica, no autoscaling, debug logging. Same image as prod.
 image:
+  tag: "9fdf0e1e691a"
   repository: orchestrator-service
 replicaCount: 1
 autoscaling:

@@ -99,6 +99,34 @@ jobs:
       - name: Alert rules parse and fire on test data (promtool unit tests)
         run: scripts/check-alert-rules.sh
 
+  gitops:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.16.3
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate Argo CD policies and render every Application
+        run: |
+          python -m pip install pytest PyYAML
+          python -m pytest -q deploy/argocd/tests
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Build catalog and exercise Argo CD self-healing in kind
+        run: |
+          mvn -B -ntp -pl catalog-service -am package
+          scripts/test-gitops.sh
+
   terraform:
     runs-on: ubuntu-latest
     steps:
