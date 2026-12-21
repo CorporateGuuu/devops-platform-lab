@@ -69,6 +69,18 @@ jobs:
           curl -fs "localhost:8080/api/needs/$id" | grep -q TASKED
           docker exec pg psql -U platformlab -d platformlab -tAc "select count(*) from needs" | grep -qx 1
           docker rm -f orch pg
+      - name: Require the real Elasticsearch suite and search the live catalog
+        run: |
+          report=search-service/target/surefire-reports/TEST-com.platformlab.search.SearchElasticsearchTest.xml
+          grep -Eq 'tests="[1-9][0-9]*"' "$report" && grep -q 'skipped="0"' "$report" || {
+            echo "Missing, empty or skipped Elasticsearch suite"
+            exit 1
+          }
+          export COMPOSE_FILE=compose.search.yaml
+          trap 'docker compose down -v' EXIT
+          trap 'docker compose logs --tail=80' ERR
+          docker compose up -d --build
+          scripts/check-search.sh
 
   helm:
     runs-on: ubuntu-latest

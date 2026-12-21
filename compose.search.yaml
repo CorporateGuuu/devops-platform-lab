@@ -1,0 +1,39 @@
+name: platform-search
+services:
+  elasticsearch:
+    image: elasticsearch:8.17.10
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ingest.geoip.downloader.enabled: "false"
+      node.store.allow_mmap: "false"
+      ES_JAVA_OPTS: "-Xms512m -Xmx512m"
+    ports:
+      - "127.0.0.1:9200:9200"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=2s"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+  catalog:
+    build:
+      context: .
+      args:
+        MODULE: catalog-service
+    ports:
+      - "127.0.0.1:18081:8080"
+  search:
+    build:
+      context: .
+      args:
+        MODULE: search-service
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+      catalog:
+        condition: service_started
+    environment:
+      SPRING_ELASTICSEARCH_URIS: http://elasticsearch:9200
+      CATALOG_URL: http://catalog:8080
+    ports:
+      - "127.0.0.1:18082:18082"

@@ -28,6 +28,10 @@ Common platform / DevOps / CI questions, with full answers tied to something in 
 
 "Custom SDK code works, but every new requirement is a code change, like adding a tag to every instance. In Terraform that's one line, `default_tags` on the provider. You also get a plan you can review before anything changes, state that tracks what exists, and locking so two people can't apply at once. To migrate from existing tooling, I'd bring existing resources under Terraform with `import` blocks, run both approaches side by side for one environment, compare the output, and retire the old code piece by piece."
 
+### "How would you approach moving a search workload from Kinetica to Elasticsearch?"
+
+“In my practice lab, I indexed product descriptions in Elasticsearch and used an alias to switch readers after a successful bulk load. I tested that a partial failure leaves the previous results available. For a Kinetica migration, I’d first separate text search from spatial joins and analytics. I’d backfill with stable keys, catch up on updates and deletes, compare access controls, relevance, freshness and latency, then move a small share of traffic. I’d keep the original query path available for rollback. That migration is a design exercise in my lab.”
+
 ### "Where does Ansible fit if you have Terraform?"
 
 "Terraform creates infrastructure; Ansible configures what's inside the servers. My baseline role hardens SSH, sets kernel network parameters, configures time sync, and enables auditd. It's idempotent, so running it again only changes what drifted. It passes `ansible-lint` on the production profile."
