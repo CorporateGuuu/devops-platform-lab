@@ -23,14 +23,18 @@ jobs:
           cache: maven
       - name: Build and test (aggregate build)
         run: mvn -B -ntp verify
-      - name: Fail if the PostgreSQL integration test was skipped
-        # It skips without Docker on laptops; in CI a skip means it didn't really run.
+      - name: Require PostgreSQL and Kafka integration tests
         run: |
-          report=orchestrator-service/target/surefire-reports/TEST-com.platformlab.orchestrator.NeedPersistencePostgresTest.xml
-          grep -q 'skipped="0"' "$report" || { echo "Postgres integration test was skipped"; exit 1; }
+          for suite in orchestrator.NeedPersistencePostgresTest orchestrator.NeedTaskedKafkaTest notification.NotificationKafkaTest; do
+            report="${suite%%.*}-service/target/surefire-reports/TEST-com.platformlab.$suite.xml"
+            grep -Eq 'tests="[1-9][0-9]*"' "$report" && grep -q 'skipped="0"' "$report" || {
+              echo "Missing, empty or skipped integration suite $suite"
+              exit 1
+            }
+          done
       - name: Build container images
         run: |
-          for svc in catalog-service orchestrator-service; do
+          for svc in catalog-service orchestrator-service notification-service; do
             docker build --build-arg MODULE=$svc -t $svc:ci .
           done
       - name: Smoke test the orchestrator image

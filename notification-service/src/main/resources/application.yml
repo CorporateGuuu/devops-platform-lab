@@ -1,0 +1,10 @@
+spring:
+  application:
+    name: notification-service
+  kafka:
+    consumer:
+      group-id: notifications
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+    listener:
+      ack-mode: record

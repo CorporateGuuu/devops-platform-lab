@@ -105,7 +105,7 @@ Bump `kubernetes_version` from `1.31` to `1.32` and run `terraform plan`. Read t
 Run Postgres and the orchestrator against it (commands in the README, "Run it"). Submit a need. Then:
 
 1. Add a field without a migration. Add `private String notes;` to `NeedEntity` and rebuild. Run `mvn -pl orchestrator-service -am verify`: the context fails to start with `Schema-validation: missing column [notes] in table [needs]`. That is `ddl-auto: validate` catching the drift before it ships.
-2. Add the migration. Create `orchestrator-service/src/main/resources/db/migration/V2__add_notes.sql` containing `ALTER TABLE needs ADD COLUMN notes VARCHAR(500);`. Rebuild and restart against the same database. The log shows `Migrating schema "public" to version "2 - add notes"`, and the need you submitted earlier is still there.
+2. Add the migration. Create `orchestrator-service/src/main/resources/db/migration/V3__add_notes.sql` containing `ALTER TABLE needs ADD COLUMN notes VARCHAR(500);`. Rebuild and restart against the same database. The log shows `Migrating schema "public" to version "3 - add notes"`, and the need you submitted earlier is still there.
 3. Look at the history: `docker exec pg psql -U platformlab -d platformlab -c "select version, description, success from flyway_schema_history"`.
 4. Break the rule. Edit `V1__create_needs.sql` (add a comment line) and restart. Flyway refuses with a checksum mismatch: applied migrations are immutable. Revert the edit.
 5. Bypass the API: `docker exec pg psql -U platformlab -d platformlab -c "insert into needs values (gen_random_uuid(),'x','imagery','east',9,'TASKED',null,now())"`. The `CHECK` constraint rejects priority 9, so the database protects itself even from callers that skip validation.
@@ -125,3 +125,20 @@ No cluster needed. Build once with `mvn -B -ntp verify`, then:
 6. **(With a cluster running kube-prometheus-stack)** Install with the dev values file, open Prometheus → Status → Targets and see the pods. Then set `--set metrics.prometheusNamespace=nowhere` and upgrade: the targets go down while the pods stay healthy, and `PlatformServiceDown` goes pending, then firing after 5 minutes.
 
 **Say it:** "Metrics tell me something's wrong, traces tell me where, logs tell me why, and the trace ID ties the three together. I alert on what users feel, error rate and latency, plus a dead-man's check with `absent()`, and I unit-test the alert rules so they can't silently rot."
+
+## Drill 12. Catch up after a consumer outage
+
+Skip the cluster setup. Follow the [Kafka walkthrough](learn/03-kafka.md) through the first successful notification. Wait for the group to commit its offset, then run this command in terminal C.
+
+```bash
+docker compose exec -T kafka /opt/kafka/bin/kafka-consumer-groups.sh \
+  --bootstrap-server localhost:9092 --describe --group notifications
+```
+
+1. Check that `LAG` is zero. Stop only the notification worker with Ctrl+C in terminal A.
+2. Submit one more east imagery request in terminal C. Save the returned ID. Repeat the group command after the producer sends the record.
+3. Look for no active members and lag of one. The end offset advanced while the group’s committed offset stayed put.
+4. Restart `java -jar notification-service/target/notification-service.jar`. Match the saved ID to the log. Repeat the command until lag reaches zero.
+5. Stop both Java processes and run `docker compose down`.
+
+**Say it aloud.** “I checked the gap between the group’s bookmark and the end of the log. The worker caught up after restart without anyone resubmitting the request.”

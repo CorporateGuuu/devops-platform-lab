@@ -3,6 +3,15 @@ server:
   shutdown: graceful
 
 spring:
+  kafka:
+    producer:
+      acks: all
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      properties:
+        spring.json.add.type.headers: false
+        max.block.ms: 5000
+        request.timeout.ms: 5000
+        delivery.timeout.ms: 15000
   application:
     name: orchestrator-service
   # No profile set -> "memory" (H2, nothing to install). Set SPRING_PROFILES_ACTIVE=postgres for a real database.
