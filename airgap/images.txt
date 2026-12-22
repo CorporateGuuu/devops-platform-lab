@@ -5,3 +5,4 @@ maven:3.9-eclipse-temurin-21
 aquasec/trivy:0.57.1
 alpine/k8s:1.31.2
 gcr.io/kaniko-project/executor:v1.23.2-debug
+apache/kafka:3.9.1

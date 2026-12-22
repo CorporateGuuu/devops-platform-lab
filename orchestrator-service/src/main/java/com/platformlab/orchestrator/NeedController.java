@@ -1,6 +1,7 @@
 package com.platformlab.orchestrator;
 
 import com.platformlab.common.NeedStatus;
+import com.platformlab.common.NeedTasked;
 import com.platformlab.common.Supplier;
 import com.platformlab.common.SupplierSelector;
 import io.micrometer.core.instrument.Counter;
@@ -12,6 +13,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -44,11 +46,14 @@ class NeedController {
     private final SupplierProperties registry;
     private final NeedRepository needs;
     private final MeterRegistry meters;
+    private final ApplicationEventPublisher events;
 
-    NeedController(SupplierProperties registry, NeedRepository needs, MeterRegistry meters) {
+    NeedController(SupplierProperties registry, NeedRepository needs, MeterRegistry meters,
+                   ApplicationEventPublisher events) {
         this.registry = registry;
         this.needs = needs;
         this.meters = meters;
+        this.events = events;
     }
 
     // Size limits match the column lengths in V1__create_needs.sql.
@@ -84,6 +89,7 @@ class NeedController {
                 // Microsecond precision: what PostgreSQL's timestamptz stores, so reads match writes.
                 Instant.now().truncatedTo(ChronoUnit.MICROS)));
 
+        supplier.ifPresent(s -> events.publishEvent(new NeedTasked(saved.getId(), s.name())));
         countSubmission(supplier);
         // Spring Boot prefixes this line with [traceId-spanId], so a log search for one
         // trace ID finds every line written while handling this request.

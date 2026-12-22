@@ -70,7 +70,7 @@ The three ideas that matter most:
 In the interview, the team described building many Java apps together. That's a **multi-module Maven build**:
 
 - `pom.xml` at the top is the **parent**. It lists the modules and pins every library version in one place.
-- `common/` is shared code. Both services depend on it.
+- `common/` is shared code. All three services depend on it.
 - Maven figures out the order: build `common` first, then the services that use it.
 
 Why it matters on a big program: if 80 apps each pick their own library versions, you get conflicts and security holes everywhere. One parent pom = one place to upgrade a library for everyone. The **enforcer plugin** in our parent pom fails the build if two libraries pull in conflicting versions (`dependencyConvergence`).
@@ -107,7 +107,7 @@ Same for container images, using `skopeo` and digests.
 | **Kubernetes** | The system that runs hundreds of those boxes, restarts them when they die and spreads them across servers |
 | **EKS** | Amazon's hosted Kubernetes. Amazon runs the control plane; you run the worker nodes. Built here with `infra/terraform/modules/eks` |
 | **Rancher** | A management layer on top of many Kubernetes clusters: one screen to manage dev, test and prod clusters |
-| **Helm** | A templating tool: one chart, many services. `deploy/helm/platform-service` is used by *every* service, with a small values file per service |
+| **Helm** | A templating tool: one chart, many services. `deploy/helm/platform-service` is used by the catalog and orchestrator, with a small values file per service |
 
 What our Helm chart gives every service, automatically:
 - **Probes:** startup (JVM is slow to boot), readiness (only get traffic when ready), liveness (restart if hung).
@@ -151,7 +151,7 @@ On a program with bare-metal Oracle and Postgres, the database team's work is th
 
 ## 7a. Watching it run (observability)
 
-Once code is in production, the question becomes "is it working, and if not, where?" Every service in the lab now answers that the same way, because it's built into the shared chart rather than left to each team:
+Once code is in production, the question becomes "is it working, and if not, where?" The two HTTP services in the lab answer that the same way, because it's built into the shared chart rather than left to each team:
 
 - **Metrics** (Micrometer → Prometheus): each pod serves numbers at `/actuator/prometheus`: request counts and latency buckets per endpoint and status, JVM memory, and one business number, `needs_submitted_total{outcome,supplier}`. Prometheus pulls them every 30 seconds.
 - **Traces** (OpenTelemetry): each request gets a trace ID that is written into every log line and passed to the next service. A sample of traces is sent to a collector, so you can open one slow request and see which step was slow.
@@ -159,6 +159,14 @@ Once code is in production, the question becomes "is it working, and if not, whe
 - **Dashboards** (Grafana, from a ConfigMap): one per service per namespace, versioned in Git.
 
 The platform team's part is the plumbing: the chart templates, the NetworkPolicy hole for the monitoring namespace, the label that makes Prometheus pick the ServiceMonitor up, sane default thresholds. App teams just get it. Full walkthrough: [`docs/learn/02-observability.md`](learn/02-observability.md).
+
+---
+
+## 7b. What happens after assignment (Kafka)
+
+In this practice lab, the orchestrator can save a pending event with the assignment. After commit a worker sends `NeedTasked` to Kafka. The notification service reads it and logs the supplier and need ID. An unavailable broker leaves work in the database. An unavailable consumer leaves work in Kafka. That distinction tells you where to look when notifications are late.
+
+The platform team would manage brokers, permissions and retention. Application teams agree on the event fields and how to handle duplicates. The [Kafka walkthrough](learn/03-kafka.md) uses one local broker and a console notification. The worker runs locally outside the HTTP services' Helm deployment.
 
 ---
 
@@ -198,4 +206,5 @@ If you can draw section 2 for *their* system on a whiteboard by day 30, you're a
 | "Postgres / database team" | `orchestrator-service` (JPA + Flyway), `infra/terraform/modules/rds/` |
 | "monitoring / observability / Prometheus / Grafana" | `templates/servicemonitor.yaml`, `templates/prometheusrule.yaml`, `files/grafana-dashboard.json`, `deploy/observability/`, `management:` in each `application.yml` |
 | "tracing / OpenTelemetry" | `micrometer-tracing-bridge-otel` in the service POMs, `tracing:` in the chart values |
+| "Kafka / consumer lag" | `docker-compose.yml`, `NeedTaskedOutbox.java`, `notification-service/`, [drill 12](LAB-EXERCISES.md#drill-12-catch-up-after-a-consumer-outage) |
 | "supplier orchestration" | `common/SupplierSelector.java`, `NeedController.java` |

@@ -1,0 +1,5 @@
+CREATE TABLE need_tasked_outbox (
+    sequence_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    need_id UUID NOT NULL UNIQUE,
+    supplier VARCHAR(100) NOT NULL
+);

@@ -15,7 +15,8 @@ The application is small on purpose. The point is everything around it: how code
 
 | Area | Path | What it shows |
 |---|---|---|
-| Aggregate build | `pom.xml`, `common/`, `*-service/` | Maven multi-module build, parent POM version management, dependency-convergence enforcement, 22 unit/integration tests |
+| Aggregate build | `pom.xml`, `common/`, `*-service/` | Maven multi-module build, parent POM version management, dependency-convergence enforcement, unit and integration tests |
+| [Kafka event flow](docs/learn/03-kafka.md) | `orchestrator-service/`, `notification-service/`, `docker-compose.yml` | Optional transactional outbox, JSON `NeedTasked` events, a consumer that logs assignments, and real Kafka tests with Testcontainers |
 | Persistence | `orchestrator-service/src/main/resources/db/migration/`, `NeedPersistencePostgresTest` | Spring Data JPA on PostgreSQL, schema owned by Flyway migrations (Hibernate only validates), Testcontainers integration test against real Postgres 16, `memory` profile (H2) for local runs, prod credentials from a Kubernetes Secret |
 | Observability | `deploy/helm/platform-service/templates/{servicemonitor,prometheusrule,dashboard}.yaml`, `files/grafana-dashboard.json`, `deploy/observability/` | Micrometer Prometheus endpoint with latency histograms and a business counter, OpenTelemetry tracing (OTLP export, trace IDs in every log line), ServiceMonitor, alert rules for 5xx rate / p95 latency / no targets, unit-tested with `promtool test rules` in CI, Grafana dashboard shipped as a ConfigMap |
 | Containers | `Dockerfile` | One Dockerfile for every service, layered Spring Boot jars for cache-friendly builds, non-root, registry switchable for an internal mirror |
@@ -62,6 +63,19 @@ scripts/check-alert-rules.sh                       # promtool: alert rules parse
 
 The Postgres integration test (`NeedPersistencePostgresTest`) starts its own container with Testcontainers. Without Docker it is skipped, not failed; CI always runs it, plus a smoke test that restarts the service and checks the data is still there.
 
+### Practice the Kafka flow
+
+After the Maven build, run `docker compose up -d --wait kafka`. Start the notification worker and the orchestrator in separate terminals. Stop any existing orchestrator on the same port first.
+
+```bash
+java -jar notification-service/target/notification-service.jar
+ORCHESTRATOR_KAFKA_ENABLED=true java -jar orchestrator-service/target/orchestrator-service.jar
+```
+
+Repeat the POST above and match the returned ID with the worker’s assignment log. Kafka publishing defaults to off. The [walkthrough](docs/learn/03-kafka.md) explains retries and duplicate delivery. The Kafka tests skip without Docker, and GitHub Actions requires them to run. Stop both Java processes and run `docker compose down` to finish.
+
+### Deployment
+
 Deploy to any cluster (kind, minikube or EKS):
 
 ```bash
@@ -96,6 +110,6 @@ Builds on the high side use `airgap/maven/settings-airgap.xml`, which mirrors **
 ## Learning material
 
 - [`docs/THE-FULL-PICTURE.md`](docs/THE-FULL-PICTURE.md): how a large cleared program fits together, from one commit to production on a disconnected network
-- [`docs/learn/`](docs/learn/): one plain-language guide per milestone (what it is, why, how it flows here, what breaks, how to say it), starting with [`02-observability.md`](docs/learn/02-observability.md)
+- [`docs/learn/`](docs/learn/): one plain-language guide per milestone (what it is, why, how it flows here, what breaks, how to say it), including [observability](docs/learn/02-observability.md) and [Kafka](docs/learn/03-kafka.md)
 - [`docs/LAB-EXERCISES.md`](docs/LAB-EXERCISES.md): hands-on drills (break it, find it, fix it)
 - [`docs/INTERVIEW-PLAYBOOK.md`](docs/INTERVIEW-PLAYBOOK.md): how each piece maps to common platform/DevOps interview questions
