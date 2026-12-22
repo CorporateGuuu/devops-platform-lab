@@ -1,0 +1,20 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: catalog-service-prod
+  namespace: argocd
+spec:
+  project: platform-lab
+  source:
+    repoURL: https://github.com/CorporateGuuu/devops-platform-lab.git
+    targetRevision: main
+    path: deploy/helm/platform-service
+    helm:
+      valueFiles:
+        - ../../environments/prod/catalog-service.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: gitops-prod
+  syncPolicy:
+    syncOptions:
+      - FailOnSharedResource=true

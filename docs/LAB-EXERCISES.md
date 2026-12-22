@@ -50,6 +50,28 @@ helm upgrade orchestrator-service deploy/helm/platform-service -n dev \
 Repeat Drill 2 but add `--atomic --timeout 2m`. Helm waits, sees the pods never become ready, and rolls back on its own. Check `helm history orchestrator-service -n dev`.
 **Say it:** "Every deploy in my pipelines is atomic, so a bad release can't sit half-deployed."
 
+## GitOps drill. Repair a manual scale change
+
+Use the [hands-on kind setup](learn/04-gitops.md#try-it) for this drill. The ordinary Helm setup above uses a different namespace. Confirm the context is `kind-gitops-lab` and the dev catalog is healthy.
+
+In terminal A, watch the desired replica count.
+
+```bash
+kubectl -n gitops-dev get deployment catalog-service -w -o custom-columns=NAME:.metadata.name,DESIRED:.spec.replicas,READY:.status.readyReplicas
+```
+
+In terminal B, change the live Deployment without touching Git.
+
+```bash
+kubectl -n gitops-dev scale deployment/catalog-service --replicas=2
+kubectl -n gitops-dev wait deployment/catalog-service --for=jsonpath='{.spec.replicas}'=1 --timeout=180s
+kubectl -n argocd describe application catalog-service-dev
+```
+
+Expect the desired count to go from one to two and back to one. Check the sync events. If it stays at two, check the Application’s source revision, destination and `selfHeal` flag. The dev values disable autoscaling, so the HPA is not responsible. To keep two replicas, submit a PR changing `replicaCount` in `deploy/environments/dev/catalog-service.yaml`.
+
+**Say it aloud.** “I changed live state and watched Argo CD bring it back to the reviewed value. For a lasting change I’d update Git.”
+
 ## Drill 4: OOMKilled
 
 **Break it:** `--set resources.limits.memory=200Mi` (the JVM needs more).

@@ -22,6 +22,7 @@ The application is small on purpose. The point is everything around it: how code
 | Containers | `Dockerfile` | One Dockerfile for every service, layered Spring Boot jars for cache-friendly builds, non-root, registry switchable for an internal mirror |
 | Kubernetes | `deploy/helm/platform-service/` | One reusable chart: probes, rolling updates, HPA, PDB, NetworkPolicy, read-only root FS, IRSA-ready service accounts |
 | Environments | `deploy/environments/{dev,prod}/` | Same image everywhere; only values differ per environment |
+| [GitOps with Argo CD](docs/learn/04-gitops.md) | `deploy/argocd/`, `deploy/environments/`, `scripts/test-gitops.sh` | Four Helm Applications, scoped project, automatic dev drift repair, manual prod sync and a disposable kind test |
 | CI/CD | `Jenkinsfile`, `.gitlab-ci.yml`, `.github/workflows/ci.yml` | Pipeline as code: build once, scan (deps, secrets, IaC, image), push, `helm --atomic` deploy, manual prod promotion |
 | Incremental builds | `scripts/changed-modules.sh` | Rebuild only the modules a change touches (`mvn -pl … -am`), full build when shared code changes |
 | Provisioning | `infra/terraform/` | VPC, EKS (managed nodes, KMS-encrypted secrets, OIDC/IRSA, managed add-ons), RDS PostgreSQL; `default_tags` for org-wide tagging |
@@ -92,6 +93,12 @@ cp backend.hcl.example backend.hcl   # fill in your state bucket
 terraform init -backend-config=backend.hcl
 terraform plan -out tfplan && terraform apply tfplan
 ```
+
+## Practice GitOps
+
+Argo CD tracks the catalog and orchestrator in `gitops-dev` and `gitops-prod`. The existing direct Helm examples use separate namespaces. With Helm 3, PyYAML and pytest installed, run `python -m pytest -q deploy/argocd/tests` to validate the policies and render all four Applications.
+
+Follow [04 · GitOps](docs/learn/04-gitops.md) to run the kind smoke test, practice promotion and recover from drift. The lab loads images locally. It does not publish images or deploy to a shared cluster.
 
 ## The air-gap flow
 

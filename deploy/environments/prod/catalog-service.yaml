@@ -1,4 +1,5 @@
 image:
+  tag: "9fdf0e1e691a"
   repository: catalog-service
 autoscaling:
   enabled: true

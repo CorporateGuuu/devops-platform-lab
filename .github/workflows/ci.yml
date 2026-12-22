@@ -103,6 +103,42 @@ jobs:
       - name: Alert rules parse and fire on test data (promtool unit tests)
         run: scripts/check-alert-rules.sh
 
+  gitops:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.16.3
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate Argo CD policies and render every Application
+        run: |
+          python -m pip install pytest PyYAML
+          python -m pytest -q deploy/argocd/tests
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Build catalog for the GitOps test
+        run: mvn -B -ntp -pl catalog-service -am package
+      - name: Exercise Argo CD self-healing in kind
+        shell: bash
+        run: |
+          log="$RUNNER_TEMP/gitops.log"
+          if ! scripts/test-gitops.sh 2>&1 | tee "$log"; then
+            grep -Ei 'error|failed|invalid|denied|not found|not recognized' "$log" | tail -8 | while IFS= read -r line; do
+              echo "::error title=GitOps smoke test::${line:0:500}"
+            done
+            exit 1
+          fi
+
   terraform:
     runs-on: ubuntu-latest
     steps:
