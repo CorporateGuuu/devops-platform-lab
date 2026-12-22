@@ -16,7 +16,7 @@ A program like a geospatial intelligence platform is not one app. It's dozens of
 | Needs entry | Taking a request in and validating it | `orchestrator-service` → `POST /api/needs` |
 | Supplier orchestration | Deciding *who* fulfils a request and tasking them | `common/SupplierSelector`, `NeedController` |
 | Catalog / research | What can be requested | `catalog-service` |
-| Analytics / search | Finding and analysing data (Elasticsearch, Kinetica) | (coming: search service) |
+| Analytics / search | Finding and analysing data (Elasticsearch, Kinetica) | [search-service](learn/05-elasticsearch.md) and [Kinetica migration planning](KINETICA-MIGRATION.md) |
 | **Framework / platform teams** | Everything below: builds, pipelines, clusters, databases, automation | almost everything else in this repo |
 
 The platform teams (CI, automation, databases, DevSecOps) are the ones you'd be on. Your "customers" are the other 150 developers. If the pipeline is slow or a cluster is broken, nobody ships.
@@ -154,6 +154,14 @@ Services need to remember things. The orchestrator now stores needs in **Postgre
 - In AWS the database is **RDS** (`infra/terraform/modules/rds`), with the password generated and rotated by AWS Secrets Manager, never written in code.
 
 On a program with bare-metal Oracle and Postgres, the database team's work is the same idea: versioned schema changes, backups, and nobody hand-editing production tables.
+
+---
+
+## Search and the catalog
+
+Someone who remembers the word “overhead” can use `search-service` to find the product type `imagery`, then request that type through the orchestrator. The catalog owns the product descriptions. Search keeps a separate snapshot in Elasticsearch. This lets people keep searching during a catalog outage, though results may be stale until the next successful rebuild.
+
+The [search guide](learn/05-elasticsearch.md) follows the snapshot through a bulk write and an alias switch. The [Kinetica design note](KINETICA-MIGRATION.md) explains how to evaluate a move from SQL analytics to document search one workload at a time.
 
 ---
 

@@ -6,6 +6,7 @@ The application is small on purpose. The point is everything around it: how code
 
 ```
  request ──► catalog-service      browse what can be requested
+         ├─► search-service       find catalog products by words and exact type
          └─► orchestrator-service validate ► pick best supplier ► task it ► report status
                     │
                     └── common (shared model + supplier-selection logic)
@@ -13,12 +14,15 @@ The application is small on purpose. The point is everything around it: how code
 
 ## What's inside
 
+The original 22 tests cover the shared library, catalog and orchestrator. Search adds nine more.
+
 | Area | Path | What it shows |
 |---|---|---|
 | Aggregate build | `pom.xml`, `common/`, `*-service/` | Maven multi-module build, parent POM version management, dependency-convergence enforcement, unit and integration tests |
 | [Kafka event flow](docs/learn/03-kafka.md) | `orchestrator-service/`, `notification-service/`, `docker-compose.yml` | Optional transactional outbox, JSON `NeedTasked` events, a consumer that logs assignments, and real Kafka tests with Testcontainers |
 | Persistence | `orchestrator-service/src/main/resources/db/migration/`, `NeedPersistencePostgresTest` | Spring Data JPA on PostgreSQL, schema owned by Flyway migrations (Hibernate only validates), Testcontainers integration test against real Postgres 16, `memory` profile (H2) for local runs, prod credentials from a Kubernetes Secret |
 | Observability | `deploy/helm/platform-service/templates/{servicemonitor,prometheusrule,dashboard}.yaml`, `files/grafana-dashboard.json`, `deploy/observability/` | Micrometer Prometheus endpoint with latency histograms and a business counter, OpenTelemetry tracing (OTLP export, trace IDs in every log line), ServiceMonitor, alert rules for 5xx rate / p95 latency / no targets, unit-tested with `promtool test rules` in CI, Grafana dashboard shipped as a ConfigMap |
+| [Elasticsearch search](docs/learn/05-elasticsearch.md) | `search-service/`, `compose.search.yaml` | Ranked catalog search, exact filters, paginated results, snapshot rebuilds and alias switching. See the [Kinetica migration note](docs/KINETICA-MIGRATION.md). |
 | Containers | `Dockerfile` | One Dockerfile for every service, layered Spring Boot jars for cache-friendly builds, non-root, registry switchable for an internal mirror |
 | Kubernetes | `deploy/helm/platform-service/` | One reusable chart: probes, rolling updates, HPA, PDB, NetworkPolicy, read-only root FS, IRSA-ready service accounts |
 | Environments | `deploy/environments/{dev,prod}/` | Same image everywhere; only values differ per environment |
@@ -113,6 +117,19 @@ airgap_bundle.py bundle    ─► bundle.tar.gz  ══ transfer ══►  airg
 ```
 
 Builds on the high side use `airgap/maven/settings-airgap.xml`, which mirrors **every** repository to the internal Nexus so nothing ever reaches for the internet. Container images follow the same path via `airgap/images.txt` and `skopeo`.
+
+## Search the product catalog
+
+After `mvn -B -ntp verify`, run the local stack with Docker Compose v2. The smoke test uses Bash, curl and jq.
+
+```bash
+docker compose -f compose.search.yaml up -d --build
+scripts/check-search.sh
+curl -fsS 'localhost:18082/api/search?q=overhead&type=imagery'
+docker compose -f compose.search.yaml down -v
+```
+
+The [search walkthrough](docs/learn/05-elasticsearch.md) explains how to refresh the index, inspect the active alias and diagnose missing results. Keep this unauthenticated practice stack local. Cleanup removes its disposable data.
 
 ## Learning material
 

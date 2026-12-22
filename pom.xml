@@ -24,6 +24,7 @@
 
   <modules>
     <module>common</module>
+    <module>search-service</module>
     <module>catalog-service</module>
     <module>orchestrator-service</module>
     <module>notification-service</module>

@@ -112,6 +112,33 @@ python3 airgap/airgap_bundle.py verify --bundle airgap/out/bundle.tar.gz
 Then prove the offline build works: `mvn -o -Dmaven.repo.local=airgap/out/m2 verify` (`-o` = offline).
 **Say it:** "Generate the exact dependency list from the build itself, diff it against what the high side already has, move only the gap, and verify every hash before importing."
 
+## Search drill. Keep reading during a catalog outage
+
+No cluster needed. Follow the [search guide](learn/05-elasticsearch.md#try-it) through the first successful query. In the repo root, run these commands in one shell.
+
+```bash
+export COMPOSE_FILE=compose.search.yaml
+curl -fsS localhost:9200/_cat/aliases/lab-products
+docker compose stop catalog
+curl -i -X POST localhost:18082/api/search/reindex
+curl -fsS 'localhost:18082/api/search?q=analytic'
+curl -fsS localhost:9200/_cat/aliases/lab-products
+```
+
+The rebuild should return 503. Search should still find `report`. Check that the alias points to the same index. Use `docker compose logs --tail=80 search` to find the failed catalog request.
+
+```bash
+docker compose start catalog
+scripts/check-search.sh
+curl -fsS localhost:9200/_cat/aliases/lab-products
+docker compose down -v
+unset COMPOSE_FILE
+```
+
+The smoke test waits for recovery and rebuilds twice. The alias should now point to a new index and each product should appear once. Cleanup removes the disposable stack and its data.
+
+**Say it aloud.** “I checked freshness separately from availability. Search could still answer requests even though the source was offline and the refresh failed.”
+
 ## Drill 8: Terraform tag change
 
 Add `CostCenter = "lab"` to `default_tags` in `infra/terraform/envs/dev/versions.tf` and run `terraform plan`. Every resource shows a tag update, and no resource code changed.
