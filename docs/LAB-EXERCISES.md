@@ -89,6 +89,30 @@ It times out (NetworkPolicy only allows the same namespace). Run the same pod wi
 **Say it:** "Default-deny with explicit allows. When a new service can't reach another, NetworkPolicy is one of the first things I check."
 (kind's default CNI doesn't enforce NetworkPolicy; install Calico to see the block.)
 
+## Python drill. Running but unready
+
+No cluster required. From the repository root with Python and PyYAML, feed this deliberately simplified example into the [health CLI](learn/07-python.md). The Deployment reports one ready replica, but the pod has just lost readiness.
+
+```bash
+python -m platform_lab health -n dev --service catalog-service --stdin <<'JSON'
+{"kind":"List","items":[
+  {"kind":"Deployment","metadata":{"name":"catalog-service","namespace":"dev","generation":2,
+   "labels":{"app.kubernetes.io/name":"catalog-service"}},"spec":{"replicas":1},
+   "status":{"observedGeneration":2,"replicas":1,"updatedReplicas":1,"readyReplicas":1,"availableReplicas":1}},
+  {"kind":"Pod","metadata":{"name":"catalog-abc","namespace":"dev","labels":{"app.kubernetes.io/name":"catalog-service"}},
+   "status":{"phase":"Running","conditions":[{"type":"Ready","status":"False"}]}}
+]}
+JSON
+echo "$?"
+```
+
+1. Expect `NotReady Running` and exit 1. In a cluster, inspect the readiness probe and pod events.
+2. Repeat with the pod condition changed to `"True"`. Expect exit 0.
+3. Keep the pod ready and change `observedGeneration` to 1. The controller has yet to observe generation 2, so expect exit 1 again.
+4. Run `python -m platform_lab values --service catalog-service --env prod --tag 12345678 --replicas 2`. Expect exit 2 because production uses an HPA. Replace `--replicas 2` with `--min-replicas 2 --max-replicas 6` and inspect the YAML.
+
+**Say it aloud.** “I tested the health decision with a reproducible input, then checked the live command separately. A green pod count alone can hide an incomplete rollout.”
+
 ## Drill 6: Incremental build
 
 ```bash

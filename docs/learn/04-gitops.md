@@ -33,14 +33,14 @@ The same flow applies to `orchestrator-service`. These four Applications are ins
 python -m pytest -q deploy/argocd/tests
 ```
 
-**For a disposable smoke test**, use Linux with Docker, kind, kubectl, Git, curl, Java 21 and Maven 3.9+. Run from a clean revision pushed to the public lab repo. The cluster needs outbound access to GitHub and the container registries.
+**For a disposable smoke test**, use Linux with Docker, kind, kubectl, Git, curl, jq, Python 3.12, PyYAML, Java 21 and Maven 3.9+. Run from a clean revision pushed to the public lab repo. The cluster needs outbound access to GitHub and the container registries.
 
 ```bash
 mvn -B -ntp -pl catalog-service -am package
 scripts/test-gitops.sh
 ```
 
-The script creates a fresh `gitops-lab` kind cluster, validates all four Applications against the Kubernetes API, then syncs only the dev catalog. It uses the pushed commit and a locally loaded image tagged with that commit, scales the Deployment and waits for Argo CD to restore one replica. It deletes the test cluster on exit. Uncommitted chart edits are invisible to the controller.
+The script creates a fresh `gitops-lab` kind cluster, validates all four Applications against the Kubernetes API, then syncs only the dev catalog. It uses the pushed commit and a locally loaded image tagged with that commit, checks the [health CLI](07-python.md) against the live catalog and empty production namespace, scales the Deployment and waits for Argo CD to restore one replica. It deletes the test cluster on exit. Uncommitted chart edits are invisible to the controller.
 
 **For hands-on practice after merge**, keep a separate session open and follow the steps below instead. Start from the repo root with a clean checkout of current `main`. Use a fresh cluster with no existing `gitops-lab` name.
 

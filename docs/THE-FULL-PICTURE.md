@@ -129,6 +129,14 @@ The lab isolates the two approaches. Argo CD automatically repairs drift in `git
 
 ---
 
+## 5b. How the platform team checks a rollout
+
+Before a release, `python -m platform_lab values` reads the same environment profile used by Argo CD and prints a candidate values file. Helm can render it for review. The production orchestrator keeps its database Secret references and its autoscaler controls the replica count.
+
+After a release, `python -m platform_lab health` checks whether the Kubernetes controller has seen the desired revision and whether the matching pods are ready. A completed rollout still needs an application smoke test. The [Python guide](learn/07-python.md) explains how to distinguish unhealthy workloads from permission failures and replay a saved observation offline.
+
+---
+
 ## 6. Terraform vs. Ansible vs. "Java SDK provisioning code"
 
 The interview mentioned moving away from custom Java code that creates AWS resources. Here's why teams do that:

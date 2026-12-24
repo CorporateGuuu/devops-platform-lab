@@ -25,6 +25,7 @@ The original 22 tests cover the shared library, catalog and orchestrator. Search
 | [Elasticsearch search](docs/learn/05-elasticsearch.md) | `search-service/`, `compose.search.yaml` | Ranked catalog search, exact filters, paginated results, snapshot rebuilds and alias switching. See the [Kinetica migration note](docs/KINETICA-MIGRATION.md). |
 | Containers | `Dockerfile` | One Dockerfile for every service, layered Spring Boot jars for cache-friendly builds, non-root, registry switchable for an internal mirror |
 | Kubernetes | `deploy/helm/platform-service/` | One reusable chart: probes, rolling updates, HPA, PDB, NetworkPolicy, read-only root FS, IRSA-ready service accounts |
+| [Python operations CLI](docs/learn/07-python.md) | `platform_lab/` | Check Deployment and pod health, replay kubectl JSON and generate Helm values from reviewed dev and prod profiles |
 | Environments | `deploy/environments/{dev,prod}/` | Same image everywhere; only values differ per environment |
 | [GitOps with Argo CD](docs/learn/04-gitops.md) | `deploy/argocd/`, `deploy/environments/`, `scripts/test-gitops.sh` | Four Helm Applications, scoped project, automatic dev drift repair, manual prod sync and a disposable kind test |
 | CI/CD | `Jenkinsfile`, `.gitlab-ci.yml`, `.github/workflows/ci.yml` | Pipeline as code: build once, scan (deps, secrets, IaC, image), push, `helm --atomic` deploy, manual prod promotion |
@@ -97,6 +98,18 @@ cp backend.hcl.example backend.hcl   # fill in your state bucket
 terraform init -backend-config=backend.hcl
 terraform plan -out tfplan && terraform apply tfplan
 ```
+
+## Check Kubernetes health and generate Helm values
+
+Run from the repo root with Python 3.12, PyYAML, pytest and Helm 3. The first two commands work offline. The last requires kubectl and the running GitOps lab.
+
+```bash
+python -m pytest -q platform_lab/tests
+python -m platform_lab values --service catalog-service --env dev --tag "$(git rev-parse --short=12 HEAD)" --replicas 2
+python -m platform_lab health --context kind-gitops-lab -n gitops-dev --service catalog-service --json
+```
+
+The [Python guide](docs/learn/07-python.md) covers the exit codes, offline input, scaling controls and how to preview the generated YAML. Neither command changes the cluster.
 
 ## Practice GitOps
 
