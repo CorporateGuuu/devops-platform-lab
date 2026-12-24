@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 186">
+ <defs>
+  <linearGradient id="sky" x2="1" y2="1"><stop stop-color="#e2f8f3"/><stop offset="1" stop-color="#b3e8dc"/></linearGradient>
+  <pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse" patternTransform="rotate(28)"><path d="M28 0H0V28" fill="none" stroke="white" opacity=".6"/></pattern>
+  <filter id="shadow" x="-30%" y="-40%" width="170%" height="200%"><feGaussianBlur stdDeviation="6"/></filter>
+  <path id="paper" d="M93 135 119 65 174 48 228 65 282 50 306 124 245 146 174 128Z"/>
+  <clipPath id="clip"><use href="#paper"/></clipPath>
+ </defs>
+ <path fill="url(#sky)" d="M0 0H400V186H0z"/><path fill="url(#grid)" d="M0 0H400V186H0z"/>
+ <use href="#paper" y="9" fill="#237d74" opacity=".25" filter="url(#shadow)"/>
+ <use href="#paper" y="4" stroke="#76baa8" stroke-width="4" fill="#76baa8" stroke-linejoin="round"/>
+ <g clip-path="url(#clip)">
+  <use href="#paper" fill="#b6e6a6"/>
+  <path d="m105 96 36-5 22-32 23 16-28 41-33-2-19 20M240 60l12 24 30 9-2 29 33-4-21-68" fill="#77c295"/>
+  <path d="M152 47Q122 79 169 89T216 155" fill="none" stroke="#70c5e6" stroke-width="16"/>
+  <path d="m104 111 78-38 96 57m-157-68 7 26 37 27-11 21m126-82-37 56-8 44m54-82-113 49m20-69-31 63" fill="none" stroke="#fff" stroke-width="5"/>
+  <path d="m96 123 62-26 46 9 86-35" fill="none" stroke="#ffcf78" stroke-width="5"/>
+  <path d="M174 48 228 65 245 146 174 128Z" fill="#126459" opacity=".18"/>
+ </g>
+ <use href="#paper" stroke="#fff" stroke-width="5" fill="none" stroke-linejoin="round"/>
+ <ellipse cx="218" cy="102" rx="16" ry="5" fill="#226d70" opacity=".28"/>
+ <path d="M218 102Q189 70 189 53a29 29 0 0 1 58 0q0 17-29 49" fill="#ed644c" stroke="#fff" stroke-width="3"/>
+ <circle cx="218" cy="53" r="11" fill="white"/>
+</svg>

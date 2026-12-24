@@ -139,6 +139,17 @@ The smoke test waits for recovery and rebuilds twice. The alias should now point
 
 **Say it aloud.** “I checked freshness separately from availability. Search could still answer requests even though the source was offline and the refresh failed.”
 
+## Angular drill. Search goes offline
+
+Start the [Atlas portal](learn/06-angular.md#run-the-local-exercise) and keep the same shell with both Compose files selected. Confirm that searching for `overhead` returns Imagery.
+
+1. Run `docker compose stop search`. Clear the search box and type `overhead` again.
+2. Look for the search error. Choose **Show catalog** and confirm the three cards still load. Open **Service status**. Search should be unavailable while catalog and orchestrator are ready.
+3. Open the browser’s Network panel. Compare the failed `/api/search` request with the working `/api/products` call. Inspect `docker compose logs --tail=30 portal`.
+4. Run `docker compose start search`. Use **Check again** until search is ready, then repeat the query. Elasticsearch stayed up, so the existing index should still work.
+
+**Say it aloud.** “I checked each API separately. The catalog still worked, so I could keep browsing while I diagnosed search.”
+
 ## Drill 8: Terraform tag change
 
 Add `CostCenter = "lab"` to `default_tags` in `infra/terraform/envs/dev/versions.tf` and run `terraform plan`. Every resource shows a tag update, and no resource code changed.

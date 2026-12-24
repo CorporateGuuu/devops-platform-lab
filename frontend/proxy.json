@@ -1,0 +1,8 @@
+{
+  "/api/products": {"target": "http://127.0.0.1:18081"},
+  "/api/search": {"target": "http://127.0.0.1:18082"},
+  "/api/needs": {"target": "http://127.0.0.1:18080"},
+  "/ready/catalog": {"target": "http://127.0.0.1:18081", "pathRewrite": {"^/ready/catalog": "/actuator/health/readiness"}},
+  "/ready/search": {"target": "http://127.0.0.1:18082", "pathRewrite": {"^/ready/search": "/actuator/health/readiness"}},
+  "/ready/orchestrator": {"target": "http://127.0.0.1:18080", "pathRewrite": {"^/ready/orchestrator": "/actuator/health/readiness"}}
+}

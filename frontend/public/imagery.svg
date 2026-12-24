@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 186">
+ <defs>
+  <linearGradient id="sky" x2="1" y2="1"><stop stop-color="#e4f2ff"/><stop offset="1" stop-color="#b6d9ff"/></linearGradient>
+  <pattern id="grid" width="26" height="26" patternUnits="userSpaceOnUse"><path d="M26 0H0V26" fill="none" stroke="#fff" opacity=".65"/></pattern>
+  <path id="tile" d="M200 23 302 68 200 114 98 68Z"/>
+  <clipPath id="frame"><use href="#tile"/></clipPath>
+  <filter id="shadow" x="-40%" y="-50%" width="180%" height="200%"><feGaussianBlur stdDeviation="7"/></filter>
+ </defs>
+ <path fill="url(#sky)" d="M0 0H400V186H0z"/><path fill="url(#grid)" d="M0 0H400V186H0z"/>
+ <use href="#tile" y="54" fill="#395fa2" opacity=".26" filter="url(#shadow)"/>
+ <g stroke-linejoin="round" stroke-width="3">
+  <use href="#tile" y="42" fill="#234883" stroke="#234883"/><use href="#tile" y="38" fill="#608fe1" stroke="#789fee"/>
+  <use href="#tile" y="24" fill="#3967ae" stroke="#3967ae"/><use href="#tile" y="20" fill="#cceaff" stroke="#fff"/>
+  <use href="#tile" y="5" fill="#285887" stroke="#285887"/>
+ </g>
+ <g clip-path="url(#frame)">
+  <use href="#tile" fill="#6eb6ea"/>
+  <path fill="#399780" d="M95 66 176 14l42 10-1 13 16 9-14 10-11 10 15 1-5 12-33 2-8 19Z"/>
+  <path fill="#94d498" d="M101 69 184 25l23 3-12 9 11 9-32 17-23 9-17 15Z"/>
+  <path fill="#247572" d="m115 62 39-20 34-5-14 14 11 7-27 7-11 10Z"/>
+  <path fill="#e1dca2" d="m238 61 40-13 29 15-95 55-24-10 11-14 32-5-2-17Z"/>
+  <path fill="#5cb987" d="m245 61 40-11 26 14-95 55-18-10 12-12 34-8-6-11Z"/>
+  <path fill="#287f71" d="m259 63 9-4 18 9-18 18-14-7-11 5Z"/>
+  <path d="m190 85 21-13-14-7 18-11 3-12-9-5 5-10" fill="none" stroke="#a5e2ff" stroke-width="3"/>
+  <path d="m146 42 105 49M121 54l106 49M172 30l109 49M255 43 147 94M280 54 173 105M228 31 123 81" stroke="white" opacity=".35"/>
+ </g>
+ <use href="#tile" fill="none" stroke="white" stroke-width="3" stroke-linejoin="round"/>
+ <path d="M105 43H85v19m210-19h20v19M105 133H85v-19m210 19h20v-19" fill="none" stroke="#467ebe" stroke-width="2.5" stroke-linecap="round"/>
+</svg>
