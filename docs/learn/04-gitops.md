@@ -69,6 +69,8 @@ The installer uses Argo CD Core v3.3.8, which runs the controller without a web 
 
 ## Promotion and recovery
 
+For the prod orchestrator, first follow the [JWT setup](08-security.md#try-it) to select a security-enabled image and configure the required `orchestrator-jwt` ConfigMap.
+
 For a prepared production-like lab, make the images available to its nodes, configure metrics for the autoscaler, replace the example IRSA role and provision the `orchestrator-db` Secret with `url`, `username` and `password` outside Git. Apply `deploy/argocd/prod/` to register both Applications. Inspect the desired revision and the diff. With an authorized Argo CD CLI in Core mode and the current kubectl namespace set to `argocd`, use `argocd app diff catalog-service-prod --core` and `argocd app sync catalog-service-prod --core --revision "$reviewed_sha"` for the exact commit you reviewed. Repeat for the orchestrator when appropriate.
 
 To roll back, revert the release change in Git, merge the revert and sync the reverted revision in prod. Check rollout health. Reverting a tag cannot undo a database migration. Keep the previous image available and check schema compatibility first.
