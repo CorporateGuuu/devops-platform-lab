@@ -12,7 +12,7 @@ A program like a geospatial intelligence platform is not one app. It's dozens of
 
 | Team type | What they own | In this repo |
 |---|---|---|
-| UI | What analysts click on | (coming: Angular front end) |
+| UI | What analysts click on | [Angular 18 request portal](learn/06-angular.md) in `frontend/` |
 | Needs entry | Taking a request in and validating it | `orchestrator-service` → `POST /api/needs` |
 | Supplier orchestration | Deciding *who* fulfils a request and tasking them | `common/SupplierSelector`, `NeedController` |
 | Catalog / research | What can be requested | `catalog-service` |
@@ -22,6 +22,14 @@ A program like a geospatial intelligence platform is not one app. It's dozens of
 The platform teams (CI, automation, databases, DevSecOps) are the ones you'd be on. Your "customers" are the other 150 developers. If the pipeline is slow or a cluster is broken, nobody ships.
 
 **Think of it like this:** the app teams build the cars. The platform team builds and runs the factory and the roads.
+
+---
+
+## From the browser to a supplier
+
+Atlas gives an analyst one place to browse, search, submit and track requests. NGINX serves the Angular bundle and routes the browser’s API calls. Catalog supplies the product cards. Search looks up descriptions in Elasticsearch. The orchestrator validates the request and saves the assignment decision. The browser shows that decision and can retrieve the same ID after a reload.
+
+The [Angular walkthrough](learn/06-angular.md) shows how to trace this path. The local Compose exercise uses H2 and leaves Kafka off by default. It runs independently of the Argo CD deployment exercise.
 
 ---
 

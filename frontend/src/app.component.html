@@ -1,0 +1,186 @@
+<header>
+  <div class="wrap bar">
+    <a class="brand" href="#catalog"><img src="atlas.svg" alt="">Atlas</a>
+    <nav aria-label="Main">
+      <a href="#catalog" [attr.aria-current]="!requestsPage ? 'page' : null">
+        <lucide-icon [img]="icons.Grid2X2" />Catalog
+      </a>
+      <a href="#requests" [attr.aria-current]="requestsPage ? 'page' : null">
+        <lucide-icon [img]="icons.ClipboardList" />Requests
+      </a>
+    </nav>
+    <button class="health" (click)="open()"><lucide-icon [img]="icons.Activity" />Service status</button>
+  </div>
+</header>
+
+<main class="wrap">
+  @if (!requestsPage) {
+    <section aria-labelledby="catalog-heading">
+      <div class="heading">
+        <div>
+          <h1 id="catalog-heading">Product catalog</h1>
+          <p>Choose a product to request from a supplier.</p>
+        </div>
+        <div class="search">
+          <lucide-icon [img]="icons.Search" />
+          <input type="text" aria-label="Search products" placeholder="Search products…" maxlength="200"
+            [ngModel]="query" (ngModelChange)="search($event)" #searchInput>
+          @if (query) {
+            <button class="icon" aria-label="Clear search" (click)="search(''); searchInput.focus()">
+              <lucide-icon [img]="icons.X" />
+            </button>
+          }
+        </div>
+      </div>
+      <div class="cards" aria-live="polite">
+        @if (loading) {
+          <div class="empty">Loading products…</div>
+        } @else if (!products) {
+          <div class="empty" role="alert">
+            @if (query.trim()) {
+              Search is unavailable. Check the search index or return to the catalog.
+              <button class="link" (click)="search('')">Show catalog</button>
+            } @else {
+              The catalog is unavailable. <button class="link" (click)="search(query)">Try again</button>
+            }
+          </div>
+        } @else {
+          @for (product of products; track product.type) {
+            <article>
+              <img [src]="illustrations[product.type] || 'atlas.svg'" alt="">
+              <div class="body">
+                <h2>{{ product.type | titlecase }}</h2>
+                <p>{{ product.description }}</p>
+                <button class="primary" (click)="open(product)" [attr.aria-label]="'Request ' + product.type">
+                  Request <lucide-icon [img]="icons.ArrowRight" />
+                </button>
+              </div>
+            </article>
+          } @empty {
+            <div class="empty">No matching products. <button class="link" (click)="search('')">Clear search</button></div>
+          }
+        }
+      </div>
+    </section>
+  }
+
+  <section aria-labelledby="history-heading">
+    <div class="heading">
+      @if (requestsPage) {
+        <div><h1 id="history-heading">Requests</h1><p>Track assignments across all requesters.</p></div>
+        <div class="controls">
+          <select aria-label="Filter by status" [(ngModel)]="filter">
+            <option value="">All statuses</option>
+            <option value="TASKED">Tasked</option>
+            <option value="UNFULFILLABLE">Unfulfillable</option>
+            <option value="FULFILLED">Fulfilled</option>
+          </select>
+          <button class="secondary" [disabled]="refreshing" (click)="reload()">
+            <lucide-icon [img]="icons.RefreshCw" />Refresh
+          </button>
+        </div>
+      } @else {
+        <h2 id="history-heading">Recent requests</h2>
+        <a class="link" href="#requests">View all <lucide-icon [img]="icons.ArrowRight" /></a>
+      }
+    </div>
+    <div class="history" aria-live="polite">
+      @if (historyError) {
+        <div class="empty" role="alert">Couldn’t load requests. <button class="link" (click)="reload()">Retry</button></div>
+      } @else if (refreshing && !needs.length) {
+        <div class="empty">Loading requests…</div>
+      } @else if (rows.length) {
+        <div class="row labels" aria-hidden="true">
+          <span>Product</span><span>Requester</span><span>Region</span><span>Supplier</span><span>Status</span><span>Submitted</span>
+        </div>
+        @for (need of rows; track need.id) {
+          <button class="row" (click)="open(undefined, need)">
+            <strong>{{ need.productType | titlecase }}</strong>
+            <span class="requester">{{ need.requester }}</span>
+            <span class="region">{{ need.region | titlecase }}</span>
+            <span class="supplier">{{ need.supplier || '—' }}</span>
+            <span class="badge" [class.warn]="need.status === 'UNFULFILLABLE'">{{ need.status | titlecase }}</span>
+            <time>{{ need.submittedAt | date:'MMM d, HH:mm' }}</time>
+            <lucide-icon [img]="icons.ChevronRight" />
+          </button>
+        }
+      } @else {
+        <div class="empty">
+          <lucide-icon class="empty-icon" [img]="icons.ClipboardList" [size]="24" />
+          <strong>{{ filter ? 'No requests match this status' : 'No requests yet' }}</strong>
+          @if (filter) {
+            <button class="link" (click)="filter = ''">Clear filter</button>
+          } @else if (requestsPage) {
+            <a class="link" href="#catalog">Browse catalog</a>
+          } @else {
+            <p>Submitted requests will appear here.</p>
+          }
+        </div>
+      }
+    </div>
+  </section>
+</main>
+
+<dialog #dialog aria-labelledby="dialog-title" (cancel)="sending ? $event.preventDefault() : true"
+  (close)="detail = undefined; selected = undefined">
+  <button class="close icon" aria-label="Close" [disabled]="sending" (click)="dialog.close()">
+    <lucide-icon [img]="icons.X" />
+  </button>
+  @if (detail) {
+    <h2 id="dialog-title">{{ selected ? 'Request saved' : 'Request details' }}</h2>
+    <p class="outcome" role="status">
+      @if (detail.status === 'UNFULFILLABLE') {
+        <lucide-icon [img]="icons.CircleAlert" /> No supplier covers this product and region.
+      } @else {
+        <lucide-icon [img]="icons.CheckCircle2" /> {{ detail.status | titlecase }} · {{ detail.supplier }}
+      }
+    </p>
+    <dl>
+      <dt>Product</dt><dd>{{ detail.productType | titlecase }}</dd>
+      <dt>Requester</dt><dd>{{ detail.requester }}</dd>
+      <dt>Region</dt><dd>{{ detail.region | titlecase }}</dd>
+      <dt>Priority</dt><dd>{{ detail.priority }}</dd>
+      <dt>Submitted</dt><dd>{{ detail.submittedAt | date:'medium' }}</dd>
+      <dt>Request ID</dt><dd>{{ detail.id }}</dd>
+    </dl>
+    <button class="primary" (click)="dialog.close()">Done</button>
+  } @else if (selected) {
+    <h2 id="dialog-title">Request {{ selected.type }}</h2>
+    <p>{{ selected.description }}</p>
+    <form (ngSubmit)="submit()">
+      <label>Requester
+        <input name="requester" maxlength="100" placeholder="Name or analyst ID" required [(ngModel)]="requester">
+      </label>
+      <div class="controls">
+        <label>Region
+          <select name="region" [(ngModel)]="region">
+            @for (area of ['east', 'west', 'north', 'south']; track area) {
+              <option [value]="area">{{ area | titlecase }}</option>
+            }
+          </select>
+        </label>
+        <label>Priority
+          <select name="priority" [(ngModel)]="priority">
+            @for (value of [1, 2, 3, 4, 5]; track value) {
+              <option [ngValue]="value">{{ value }}</option>
+            }
+          </select>
+        </label>
+      </div>
+      @if (submissionError) {
+        <p role="alert">Couldn’t confirm submission. Check Requests before trying again.</p>
+      }
+      <button class="primary" [disabled]="sending || !requester.trim()">{{ sending ? 'Submitting…' : 'Submit request' }}</button>
+    </form>
+  } @else {
+    <h2 id="dialog-title">Service status</h2>
+    <p>Readiness checks for the three APIs.</p>
+    <dl>
+      @for (service of services; track service) {
+        <dt>{{ service | titlecase }}</dt>
+        <dd>{{ !readiness.length ? 'Checking…' : readiness[$index] ? 'Ready' : 'Unavailable' }}</dd>
+      }
+    </dl>
+    <button class="secondary" [disabled]="!readiness.length" (click)="checkServices()">Check again</button>
+  }
+</dialog>

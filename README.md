@@ -14,10 +14,11 @@ The application is small on purpose. The point is everything around it: how code
 
 ## What's inside
 
-The original 22 tests cover the shared library, catalog and orchestrator. Search adds nine more.
+The Maven build covers the Java modules. Playwright exercises the portal against running services.
 
 | Area | Path | What it shows |
 |---|---|---|
+| [Atlas request portal](docs/learn/06-angular.md) | `frontend/`, `compose.frontend.yaml` | Angular 18 catalog search, request submission, assignment tracking, API readiness and Playwright browser tests |
 | Aggregate build | `pom.xml`, `common/`, `*-service/` | Maven multi-module build, parent POM version management, dependency-convergence enforcement, unit and integration tests |
 | [Kafka event flow](docs/learn/03-kafka.md) | `orchestrator-service/`, `notification-service/`, `docker-compose.yml` | Optional transactional outbox, JSON `NeedTasked` events, a consumer that logs assignments, and real Kafka tests with Testcontainers |
 | Persistence | `orchestrator-service/src/main/resources/db/migration/`, `NeedPersistencePostgresTest` | Spring Data JPA on PostgreSQL, schema owned by Flyway migrations (Hibernate only validates), Testcontainers integration test against real Postgres 16, `memory` profile (H2) for local runs, prod credentials from a Kubernetes Secret |
@@ -130,6 +131,20 @@ docker compose -f compose.search.yaml down -v
 ```
 
 The [search walkthrough](docs/learn/05-elasticsearch.md) explains how to refresh the index, inspect the active alias and diagnose missing results. Keep this unauthenticated practice stack local. Cleanup removes its disposable data.
+
+## Run the Angular portal
+
+After the Maven build, use Node.js 22 and Docker Compose v2 from the repository root. The overlay reuses the search stack and adds the orchestrator and the NGINX portal.
+
+```bash
+npm --prefix frontend ci
+npm --prefix frontend run build
+export COMPOSE_FILE=compose.search.yaml:compose.frontend.yaml
+docker compose up -d --build
+scripts/check-search.sh
+```
+
+Open `http://localhost:4200` and try searching for “overhead”. With Chrome installed, run `npm --prefix frontend test`. The [Angular guide](docs/learn/06-angular.md) covers the request flow and local development. This practice setup has shared history and no login. Use sample data. To remove the disposable stack, run `docker compose down -v` in the same shell and then `unset COMPOSE_FILE`.
 
 ## Learning material
 
