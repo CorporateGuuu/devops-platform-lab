@@ -2,6 +2,7 @@
 
 import argparse
 import hashlib
+from http.client import HTTPException
 import json
 import math
 import os
@@ -12,7 +13,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from urllib.error import HTTPError, URLError
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 import uuid
 
@@ -88,14 +89,17 @@ class Lab:
     def wait_ready(self, service, port):
         base = self.port(service, port)
         deadline = time.monotonic() + 150
+        last_error = None
         while time.monotonic() < deadline:
             try:
                 if request_json(base + "/actuator/health/readiness").get("status") == "UP":
                     return base
-            except (URLError, TimeoutError, ValueError):
-                pass
+            except (OSError, HTTPException, ValueError) as exc:
+                # A container may accept TCP while its HTTP server is still starting.
+                # Only this read-only readiness probe is retried.
+                last_error = exc
             time.sleep(2)
-        raise RecoveryError(f"{service} did not become ready")
+        raise RecoveryError(f"{service} did not become ready: {last_error}")
 
     def psql(self, service, statement):
         return self.text("exec", "-T", service, "psql", "-X", "-v", "ON_ERROR_STOP=1",
@@ -190,22 +194,26 @@ def drill(output, max_rpo, max_rto, max_search_rto):
     output.mkdir(parents=True, mode=0o700)
     lab = Lab("platform-dr-" + uuid.uuid4().hex[:12])
     try:
+        print("Building isolated recovery stack", flush=True)
         lab.compose("build", "source-api", "recovered-api", "catalog", "search", timeout=600)
         lab.compose("up", "-d", "source-api", "catalog", "search", timeout=300)
         source = lab.wait_ready("source-api", 8080)
         catalog = lab.wait_ready("catalog", 8080)
         search = lab.wait_ready("search", 18082)
+        print("Seeding baseline search and database", flush=True)
         count = len(request_json(catalog + "/api/products"))
         require(count > 0, "Catalog is empty")
         check_search(search, count)
         first = submit(source, "dr-before-backup")
         require(first.get("status") == "TASKED", "Seed submission not tasked")
         metadata = create_backup(lab, output / "backup")
+        print("Verified backup created; writing the post-backup marker", flush=True)
         later = submit(source, "dr-after-backup")
         require(later.get("status") == "TASKED" and later["id"] != first["id"], "Second marker missing")
         require(request_json(source + "/api/needs/" + later["id"]) == later, "Post-backup marker was not durable")
 
         # Stop rather than delete the source, preserving the original for diagnosis until cleanup.
+        print("Simulating database/API loss and restoring a fresh database", flush=True)
         outage_epoch = time.time()
         started = time.monotonic()
         lab.compose("stop", "source-api", "source-db")
@@ -225,6 +233,7 @@ def drill(output, max_rpo, max_rto, max_search_rto):
         rpo_bound = outage_epoch - metadata["started_epoch"]
 
         # A separate incident: throw away only the disposable Elasticsearch anonymous volume.
+        print("Database recovery verified; simulating loss of the search index", flush=True)
         started = time.monotonic()
         lab.compose("stop", "search", "elasticsearch")
         lab.compose("rm", "-f", "-v", "elasticsearch")

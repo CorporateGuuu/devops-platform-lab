@@ -129,6 +129,15 @@ class RecoveryTest(unittest.TestCase):
             with self.assertRaises(RecoveryError):
                 lab.port("source-api", 8080)
 
+    def test_readiness_retries_connection_reset_during_startup(self):
+        lab = Lab("platform-dr-demo")
+        with patch.object(lab, "port", return_value="http://127.0.0.1:32100"), \
+                patch("recovery_lab.__main__.request_json",
+                      side_effect=[ConnectionResetError("starting"), {"status": "UP"}]) as request, \
+                patch("recovery_lab.__main__.time.sleep"):
+            self.assertEqual(lab.wait_ready("search", 18082), "http://127.0.0.1:32100")
+            self.assertEqual(request.call_count, 2)
+
     def test_rpo_and_rto_targets(self):
         check_targets(3, 10, 20, 3, 10, 20)
         for measurements in ((4, 10, 20), (3, 11, 20), (3, 10, 21), (-1, 10, 20), (float("nan"), 10, 20)):
