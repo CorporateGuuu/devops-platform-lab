@@ -1,0 +1,22 @@
+package com.platformlab.@PACKAGE@;
+
+import java.util.Map;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@SpringBootApplication
+public class ServiceApplication {
+    public static void main(String[] args) {
+        SpringApplication.run(ServiceApplication.class, args);
+    }
+
+    @RestController
+    static class StatusController {
+        @GetMapping("/api/status")
+        Map<String, String> status() {
+            return Map.of("service", "@SERVICE@", "status", "UP");
+        }
+    }
+}

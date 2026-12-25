@@ -120,3 +120,18 @@ See [disaster recovery](learn/10-disaster-recovery.md).
 > production release gate. I would not call my lab's target an SLA.
 
 See [site reliability engineering](learn/11-site-reliability.md).
+
+
+### "How would you onboard a new service to an internal developer platform?"
+
+> I'd turn the supported path into a self-service capability rather than
+> asking each team to copy an old repository. In my practice lab a CLI takes
+> a service name, owner and revision and generates an independent Spring Boot
+> kit with the shared Maven, hardened Docker, Helm, policy and SLO baseline.
+> A scorecard checks nine onboarding categories and a generated pipeline
+> validates the actual build, tests, Helm manifests, OPA and live container.
+> I'd track adoption and developer feedback and maintain versioned templates.
+> A static score is not a security certification, and deployment requires an
+> approved release path, real identity, registry, infrastructure and monitoring.
+
+See [platform engineering](learn/12-platform-engineering.md).

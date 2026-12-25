@@ -258,3 +258,44 @@ jobs:
         run: pytest -q airgap/tests
       - name: SLO release-review CLI and dashboard tests
         run: python -m unittest discover -s sre_lab/tests -v
+
+  platform-engineering:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Test generation and fail-closed scorecard
+        run: python -m unittest discover -s developer_platform/tests -v
+      - name: Generate a fresh service kit and record static score
+        shell: bash
+        run: |
+          python -m developer_platform scaffold --service inquiry-service --owner platform-team \
+            --tag "${GITHUB_SHA:0:12}" --output "$RUNNER_TEMP/golden-path"
+          python -m developer_platform score "$RUNNER_TEMP/golden-path" > "$RUNNER_TEMP/platform-scorecard.json"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.16.3
+      - name: Install checksum-verified OPA
+        run: |
+          curl -fsSL --retry 3 https://github.com/open-policy-agent/opa/releases/download/v1.4.2/opa_linux_amd64_static -o "$RUNNER_TEMP/opa"
+          echo "2c0ccdbbe0b8e2a5d12d9c42d92f1f34f494ffb32d1f3c4ddc36101be637d66f  $RUNNER_TEMP/opa" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/opa"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Build and verify actual generated service, Helm, OPA and live Docker API
+        run: |
+          cd "$RUNNER_TEMP/golden-path"
+          bash scripts/verify-service.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: platform-onboarding-scorecard
+          path: ${{ runner.temp }}/platform-scorecard.json
+          if-no-files-found: warn
