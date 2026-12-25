@@ -210,7 +210,7 @@ and 2 is unknown. This does not deploy or authorize a release. See the
 
 ## Learning material
 
-[Resume the workstation](docs/WORKSTATION-HANDOFF.md) for the ten completed milestones, verification results and commands to restart the lab.
+[Resume the workstation](docs/WORKSTATION-HANDOFF.md) for the eleven completed milestones, verification results and commands to restart the lab.
 
 - [`docs/THE-FULL-PICTURE.md`](docs/THE-FULL-PICTURE.md): how a large cleared program fits together, from one commit to production on a disconnected network
 - [`docs/learn/`](docs/learn/): one plain-language guide per milestone (what it is, why, how it flows here, what breaks, how to say it), including [observability](docs/learn/02-observability.md) and [Kafka](docs/learn/03-kafka.md)

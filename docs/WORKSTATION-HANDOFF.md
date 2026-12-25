@@ -1,10 +1,10 @@
 # DevOps Platform Lab workstation handoff
 
-The **devops-platform-lab** workstation uses [CorporateGuuu/devops-platform-lab](https://github.com/CorporateGuuu/devops-platform-lab). All ten milestones are on `main`. Milestone 10 merged at `a04386aa04949f8a6f67a041961defdf977fb4ac` (PR #10), after all six pre-merge jobs passed. The post-merge recovery and four other jobs passed; Maven Central rate-limited the remaining job on both attempts. See verification below. Do not describe this main run as fully green.
+The **devops-platform-lab** workstation uses [CorporateGuuu/devops-platform-lab](https://github.com/CorporateGuuu/devops-platform-lab). All eleven milestones are on `main`. Milestone 11 merged at `7658eab4344e2dc856399acc2e2305e32e5b4db2` (PR #11), after all six pre-merge jobs passed. Five jobs passed; the GitOps failed-job retry is in progress. Do not describe this main run as fully green yet. See verification below. Milestone 12 — Platform Engineering is the owner-approved next workstream; check current main and any open PR before continuing.
 
 ## Paste into a new thread
 
-> Resume the devops-platform-lab practice lab. Read docs/WORKSTATION-HANDOFF.md, check the current branch, GitHub PRs and CI, then summarize what has changed since a04386a. All ten milestones were merged. Check the Maven Central rate-limit blocker and any new PRs. Recommend a next step and wait for my choice before starting a new milestone.
+> Resume the devops-platform-lab practice lab. Read docs/WORKSTATION-HANDOFF.md, check the current branch, GitHub PRs and CI, then summarize what has changed since 7658eab. All eleven milestones were merged. Check post-merge GitOps retry and current main CI, and resume the owner-approved Milestone 12 Platform Engineering PR if open. Leave merging to Fitzgerald's explicit approval.
 
 ## Resume work
 Before a milestone, read README.md, docs/ (including the learning guides), any AGENTS.md and recent Git history. Check git status and fetch origin main. Preserve local edits. For a new milestone, branch from current origin/main. Check merged PRs and open branches first because this snapshot can age. Use the existing isolated checkout. Do not create a worktree unless requested. Wait for Fitzgerald to choose the next task.
@@ -22,6 +22,8 @@ Before a milestone, read README.md, docs/ (including the learning guides), any A
 9. Resilience4j catalog circuit breaker and bounded retries, k6 search load and recovery drills (PR #8, merge 22498b7).
 10. Disaster recovery: checksummed PostgreSQL backup and fresh restore, derived Elasticsearch reconstruction, measured recovery objectives, and stateless Kubernetes Deployment recreation (PR #10, merge a04386a).
 
+11. Site reliability engineering: observed 30-day request availability SLO and budget, multi-window burn alerts, namespace-aware Grafana and a fail-closed release review reader (PR #11, merge 7658eab).
+
 Start future tasks from current `main`. The original milestone branches were independent. See the [learning guides](learn/), [platform overview](THE-FULL-PICTURE.md), [exercises](LAB-EXERCISES.md) and [interview playbook](INTERVIEW-PLAYBOOK.md).
 
 ## Operational limits
@@ -30,6 +32,8 @@ Start future tasks from current `main`. The original milestone branches were ind
 - Search serves the last good snapshot while the catalog is offline. It requires a first rebuild and healthy Elasticsearch. The load exercise is a short local check. It does not measure production capacity.
 - The GitOps smoke test creates and removes a disposable kind-gitops-lab. The bootstrap now retries the specific null CRD conditions error and checks recreation of a deleted catalog Deployment. No production deployment was requested.
 - The recovery drill creates a randomly named disposable Compose project with loopback dynamic ports. Its logical dump is not PITR, and Deployment recreation is not full cluster or volume recovery. Kafka is disabled. Only the JSON report is uploaded in CI; no production backup schedule is installed.
+
+- The SRE release-review reader is read-only; a favorable result is not an authorization to deploy. The metric covers instrumented API requests only. Missing traffic is unknown, not perfect availability; this is not an SLA.
 
 ## Milestone conventions
 Use working implementations with meaningful tests and CI. No stubs, TODOs or unsupported claims. Run mvn -B -ntp verify. Testcontainers suites should skip cleanly without Docker and run in GitHub Actions. Keep skipped and passed results distinct. Run relevant additional checks, including python -m pytest -q airgap/tests deploy/argocd/tests platform_lab/tests with Helm available.
@@ -59,6 +63,7 @@ For a full check, use JDK 21, Maven 3.9+, Node 22, Python with pytest and PyYAML
 mvn -B -ntp verify
 python -m pytest -q airgap/tests deploy/argocd/tests platform_lab/tests
 python -m unittest discover -s recovery_lab/tests -v
+python -m unittest discover -s sre_lab/tests -v
 scripts/check-alert-rules.sh
 scripts/check-policy.sh
 scripts/sign-build.sh
@@ -83,6 +88,16 @@ docker compose down -v
 unset COMPOSE_FILE
 ```
 
+## Milestone 11 verification at 7658eab
+
+[PR #11](https://github.com/CorporateGuuu/devops-platform-lab/pull/11) merged with Fitzgerald's approval after all six jobs passed in [pre-merge run 51854084195](https://github.com/CorporateGuuu/devops-platform-lab/actions/runs/51854084195).
+
+[Post-merge run 51862712502](https://github.com/CorporateGuuu/devops-platform-lab/actions/runs/51862712502): Maven, Helm, Terraform, disaster recovery and Ansible/air-gap passed. The first GitOps attempt failed downloading Argo CD (HTTP 503 after four attempts in `scripts/install-argocd-lab.sh:15`). The cluster was cleaned up. A failed-job retry was requested without changing code, disabling a check or bypassing the download. Five jobs passed; the GitOps failed-job retry is in progress. Do not describe this main run as fully green yet.
+
+The Helm job checked 16 SLO rules with eight synthetic scenarios, and the Ansible/air-gap job passed ten SRE reader/dashboard tests. See [the SRE guide](learn/11-site-reliability.md) and [incident runbook](SRE-INCIDENT-RUNBOOK.md).
+
+The original workstation checkout was unavailable. Work was performed through the authenticated CorporateGuuu GitHub connector. Maven, Helm, OPA and Docker evidence is from GitHub Actions rather than this session's scratch directory.
+
 ## Milestone 10 verification at a04386a
 
 [PR #10](https://github.com/CorporateGuuu/devops-platform-lab/pull/10) was merged
@@ -104,9 +119,7 @@ recovery evidence (report artifact 17875250873):
 The Maven aggregate job failed dependency resolution on both the original
 attempt and the failed-job retry: Maven Central returned HTTP 429 for
 existing search-service dependencies. No dependency version or test was
-changed to suppress the error. This is an external CI blocker; the current
-post-merge run is 5/6, not fully verified. Recheck Maven when the dependency
-service recovers. The original workstation and local Docker/Maven/Helm were
+changed to suppress the error. That historical post-merge run was 5/6, not fully verified. The subsequent docs-only main [run 51853965322](https://github.com/CorporateGuuu/devops-platform-lab/actions/runs/51853965322) passed all six jobs, including Maven, resolving the earlier rate-limit blocker at that later revision. The original workstation and local Docker/Maven/Helm were
 unavailable in this session; live verification was through GitHub Actions.
 
 For an isolated new recovery rehearsal with JDK 21, Maven, Docker Compose v2
