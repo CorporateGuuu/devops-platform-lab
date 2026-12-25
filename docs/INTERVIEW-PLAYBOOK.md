@@ -56,6 +56,10 @@ Common platform / DevOps / CI questions, with full answers tied to something in 
 
 "One minor version at a time. Check for deprecated APIs in our manifests and charts first. Upgrade the control plane, then the node groups, which replace nodes one at a time behind PodDisruptionBudgets so services stay up, then the managed add-ons. In my Terraform the version is a variable, so the upgrade is a reviewed one-line change with a plan."
 
+### "How did you test recovery from a dependency outage?"
+
+“In my practice lab I stopped the catalog container while search still had a usable index. I retried only the catalog GET, once, and counted the final result toward a Resilience4j circuit breaker. After three failed refreshes I verified the next one was rejected without another call. I used k6 to check the actual product and p95 latency during the outage. After restarting the catalog I confirmed a successful probe, a new index behind the alias and correct search results. That last check mattered because a fast search could still be reading old data.”
+
 ### "How do you secure a pipeline?"
 
 "Scan early and gate on severity: dependencies, secrets, IaC config and the final image. Build images without privileged Docker; my Jenkinsfile uses Kaniko in a pod. Credentials come from the CI secret store, never from files in the repo; the database password is generated and rotated in Secrets Manager by RDS, so it never touches code or Terraform state. And every artifact is immutable and traceable to a commit."

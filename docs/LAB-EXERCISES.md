@@ -199,6 +199,20 @@ Add `CostCenter = "lab"` to `default_tags` in `infra/terraform/envs/dev/versions
 Bump `kubernetes_version` from `1.31` to `1.32` and run `terraform plan`. Read the order: control plane first, then node group, then add-ons.
 **Say it:** "One minor version at a time: check deprecated APIs first, upgrade the control plane, then roll nodes behind PodDisruptionBudgets so services stay up, then the add-ons."
 
+## Resilience drill. Prove the circuit opened and closed
+
+Use a disposable local search stack with no other writers. Follow the [resilience guide](learn/09-resilience.md#run-the-drill) to start it. Predict which operation should still work after the catalog stops.
+
+```bash
+scripts/check-resilience.sh
+docker compose -f compose.search.yaml logs search | grep 'Catalog circuit'
+```
+
+1. Compare the three k6 summaries. Find the request count, failed checks and p95 duration for each phase.
+2. Match the fourth HTTP 503 to a circuit rejection. Confirm the index behind the alias stayed fixed through the outage and changed after recovery.
+3. Find the transitions from closed to open, open to half-open and half-open to closed. Explain why waiting ten seconds alone cannot refresh the index.
+4. Run the failed-probe test in the guide. Explain why a failed probe starts another cooldown. Clean up the stack using the guide.
+
 ## Drill 10: Schema migration with Flyway (and what happens when you skip it)
 
 Run Postgres and the orchestrator against it (commands in the README, "Run it"). Submit a need. Then:

@@ -29,9 +29,20 @@ for ns in argocd gitops-dev gitops-prod; do
 done
 kubectl apply --server-side -f "$work/servicemonitors.yaml" -f "$work/prometheusrules.yaml"
 kubectl apply --server-side -n argocd -f "$work/core.yaml"
-kubectl wait --for=condition=Established --timeout=90s \
-  crd/applications.argoproj.io crd/appprojects.argoproj.io \
-  crd/servicemonitors.monitoring.coreos.com crd/prometheusrules.monitoring.coreos.com
+# A just-created CRD can have null status.conditions. Some kubectl versions
+# fail immediately on that value, before the normal condition watch starts.
+crds=(crd/applications.argoproj.io crd/appprojects.argoproj.io
+      crd/servicemonitors.monitoring.coreos.com crd/prometheusrules.monitoring.coreos.com)
+for attempt in {1..10}; do
+  if kubectl wait --for=condition=Established --timeout=90s "${crds[@]}" 2>"$work/wait.err"; then
+    break
+  fi
+  if (( attempt == 10 )) || ! grep -q 'status.conditions accessor error: <nil>' "$work/wait.err"; then
+    cat "$work/wait.err" >&2
+    exit 1
+  fi
+  sleep 1
+done
 kubectl apply -f deploy/argocd/project.yaml
 for workload in deployment/argocd-redis deployment/argocd-repo-server statefulset/argocd-application-controller; do
   kubectl rollout status -n argocd "$workload" --timeout=240s
