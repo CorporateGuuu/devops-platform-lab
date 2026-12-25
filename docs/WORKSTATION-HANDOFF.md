@@ -1,10 +1,10 @@
 # DevOps Platform Lab workstation handoff
 
-The **devops-platform-lab** workstation uses [CorporateGuuu/devops-platform-lab](https://github.com/CorporateGuuu/devops-platform-lab). All nine milestones are on `main`. The combined implementation was verified at `22498b75ba843ba8104b8ef5fc9ccb03ee38922f`.
+The **devops-platform-lab** workstation uses [CorporateGuuu/devops-platform-lab](https://github.com/CorporateGuuu/devops-platform-lab). All ten milestones are on `main`. Milestone 10 merged at `a04386aa04949f8a6f67a041961defdf977fb4ac` (PR #10), after all six pre-merge jobs passed. The post-merge recovery and four other jobs passed; Maven Central rate-limited the remaining job on both attempts. See verification below. Do not describe this main run as fully green.
 
 ## Paste into a new thread
 
-> Resume the devops-platform-lab practice lab. Read docs/WORKSTATION-HANDOFF.md, check the current branch, GitHub PRs and CI, then summarize what has changed since 22498b7. All nine milestones were merged. Recommend a next step and wait for my choice before starting a new milestone.
+> Resume the devops-platform-lab practice lab. Read docs/WORKSTATION-HANDOFF.md, check the current branch, GitHub PRs and CI, then summarize what has changed since a04386a. All ten milestones were merged. Check the Maven Central rate-limit blocker and any new PRs. Recommend a next step and wait for my choice before starting a new milestone.
 
 ## Resume work
 Before a milestone, read README.md, docs/ (including the learning guides), any AGENTS.md and recent Git history. Check git status and fetch origin main. Preserve local edits. For a new milestone, branch from current origin/main. Check merged PRs and open branches first because this snapshot can age. Use the existing isolated checkout. Do not create a worktree unless requested. Wait for Fitzgerald to choose the next task.
@@ -20,6 +20,7 @@ Before a milestone, read README.md, docs/ (including the learning guides), any A
 7. Python Kubernetes health CLI and Helm values generator with pytest (PR #6, merge 17dfd7b).
 8. CycloneDX Java SBOM, Cosign checksums, OPA and orchestrator OAuth2 JWT (PR #7, merge ee072b8).
 9. Resilience4j catalog circuit breaker and bounded retries, k6 search load and recovery drills (PR #8, merge 22498b7).
+10. Disaster recovery: checksummed PostgreSQL backup and fresh restore, derived Elasticsearch reconstruction, measured recovery objectives, and stateless Kubernetes Deployment recreation (PR #10, merge a04386a).
 
 Start future tasks from current `main`. The original milestone branches were independent. See the [learning guides](learn/), [platform overview](THE-FULL-PICTURE.md), [exercises](LAB-EXERCISES.md) and [interview playbook](INTERVIEW-PLAYBOOK.md).
 
@@ -27,7 +28,8 @@ Start future tasks from current `main`. The original milestone branches were ind
 
 - Local and dev demos remain open. Keep the Compose stack on loopback. The prod orchestrator needs a matching image, the orchestrator-db Secret and orchestrator-jwt ConfigMap. See docs/learn/08-security.md for setup. Cosign uses an ephemeral key and OPA runs in CI.
 - Search serves the last good snapshot while the catalog is offline. It requires a first rebuild and healthy Elasticsearch. The load exercise is a short local check. It does not measure production capacity.
-- The GitOps smoke test creates and removes a disposable kind-gitops-lab. The bootstrap now retries the specific null CRD conditions error. No production deployment was requested.
+- The GitOps smoke test creates and removes a disposable kind-gitops-lab. The bootstrap now retries the specific null CRD conditions error and checks recreation of a deleted catalog Deployment. No production deployment was requested.
+- The recovery drill creates a randomly named disposable Compose project with loopback dynamic ports. Its logical dump is not PITR, and Deployment recreation is not full cluster or volume recovery. Kafka is disabled. Only the JSON report is uploaded in CI; no production backup schedule is installed.
 
 ## Milestone conventions
 Use working implementations with meaningful tests and CI. No stubs, TODOs or unsupported claims. Run mvn -B -ntp verify. Testcontainers suites should skip cleanly without Docker and run in GitHub Actions. Keep skipped and passed results distinct. Run relevant additional checks, including python -m pytest -q airgap/tests deploy/argocd/tests platform_lab/tests with Helm available.
@@ -56,6 +58,8 @@ For a full check, use JDK 21, Maven 3.9+, Node 22, Python with pytest and PyYAML
 ```bash
 mvn -B -ntp verify
 python -m pytest -q airgap/tests deploy/argocd/tests platform_lab/tests
+python -m unittest discover -s recovery_lab/tests -v
+scripts/check-alert-rules.sh
 scripts/check-policy.sh
 scripts/sign-build.sh
 npm --prefix frontend ci
@@ -79,7 +83,46 @@ docker compose down -v
 unset COMPOSE_FILE
 ```
 
-## Verification at 22498b7
+## Milestone 10 verification at a04386a
+
+[PR #10](https://github.com/CorporateGuuu/devops-platform-lab/pull/10) was merged
+with Fitzgerald's approval after all six jobs passed on [pre-merge run 51852232027](https://github.com/CorporateGuuu/devops-platform-lab/actions/runs/51852232027).
+Thirteen offline Python regression tests passed; the live recovery job
+verified the pre-backup record, known loss of one post-backup record,
+a successful new write and reconstruction of all three catalog products.
+
+[Post-merge run 51853061127](https://github.com/CorporateGuuu/devops-platform-lab/actions/runs/51853061127) passed disaster recovery, GitOps, Helm, Terraform and Ansible/air-gap. Main
+recovery evidence (report artifact 17875250873):
+
+| Measure | Lab target | Post-merge result |
+|---|---:|---:|
+| PostgreSQL backup-age RPO bound | 120s | 0.188s |
+| PostgreSQL/API recovery | 180s | 10.701s |
+| Elasticsearch recovery | 240s | 25.665s |
+| Stateless catalog Deployment recreation | 240s | 11s |
+
+The Maven aggregate job failed dependency resolution on both the original
+attempt and the failed-job retry: Maven Central returned HTTP 429 for
+existing search-service dependencies. No dependency version or test was
+changed to suppress the error. This is an external CI blocker; the current
+post-merge run is 5/6, not fully verified. Recheck Maven when the dependency
+service recovers. The original workstation and local Docker/Maven/Helm were
+unavailable in this session; live verification was through GitHub Actions.
+
+For an isolated new recovery rehearsal with JDK 21, Maven, Docker Compose v2
+and Python 3.12, run from root (use a new output directory each time):
+
+```bash
+mvn -B -ntp verify
+python -m unittest discover -s recovery_lab/tests -v
+python -m recovery_lab drill --output recovery-evidence/new-rehearsal
+python -m recovery_lab verify recovery-evidence/new-rehearsal/backup
+```
+
+The drill cleans up its own Compose project and keeps its backup and report.
+See [the recovery guide](learn/10-disaster-recovery.md) for operational limits.
+
+## Earlier verification at 22498b7
 
 PRs #5 through #8 passed their checks and merged in milestone order without conflicts. All five jobs passed on each post-merge main run, including the combined repo at [22498b7](https://github.com/CorporateGuuu/devops-platform-lab/actions/runs/51727250274). Earlier main runs were [#5](https://github.com/CorporateGuuu/devops-platform-lab/actions/runs/51727193706), [#6](https://github.com/CorporateGuuu/devops-platform-lab/actions/runs/51727219670) and [#7](https://github.com/CorporateGuuu/devops-platform-lab/actions/runs/51727235731).
 
