@@ -48,6 +48,10 @@ Common platform / DevOps / CI questions, with full answers tied to something in 
 
 "`kubectl get pods` to see the state. `kubectl describe pod` for the events: image pull failures, failed probes, OOMKilled, scheduling problems. `kubectl logs --previous` for why the last container died. Then the usual causes: bad config or a missing secret, a probe that's too aggressive for startup time, which is why I use a startup probe for the JVM, or a memory limit that's too low. Exit code 137 with OOMKilled is a memory limit."
 
+### "What have you automated with Python for Kubernetes?"
+
+“In my practice lab I wrote a read-only health check around kubectl. A pod can be running while it fails readiness, and old replicas can serve traffic while a new rollout is stuck. I check both the Deployment and the pods. I report different exit codes for unhealthy workloads and failures to read the cluster. I also wrote a Helm values generator that preserves the environment settings and rejects fixed replica overrides when the autoscaler owns scaling. I use pytest with Helm to verify the manifests and a disposable kind cluster to exercise the live health command.”
+
 ### "How do you approach an EKS upgrade?"
 
 "One minor version at a time. Check for deprecated APIs in our manifests and charts first. Upgrade the control plane, then the node groups, which replace nodes one at a time behind PodDisruptionBudgets so services stay up, then the managed add-ons. In my Terraform the version is a variable, so the upgrade is a reviewed one-line change with a plan."

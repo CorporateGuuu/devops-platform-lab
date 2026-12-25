@@ -26,6 +26,16 @@ trap diagnose ERR
 kubectl -n argocd wait "$app" --for=jsonpath='{.status.sync.status}'=Synced --timeout=240s
 kubectl -n gitops-dev rollout status deployment/catalog-service --timeout=180s
 kubectl -n argocd wait "$app" --for=jsonpath='{.status.health.status}'=Healthy --timeout=120s
+# The catalog is live only in dev. A missing deployment must fail with 1,
+# while kubectl/permission failures (2) must fail the test itself.
+python -m platform_lab health -n gitops-dev --service catalog-service --context kind-gitops-lab --json |
+  jq -e '.healthy and .replicas.ready == 1 and .pods[0].ready'
+if python -m platform_lab health -n gitops-prod --service catalog-service --context kind-gitops-lab; then
+  echo "Expected an unhealthy result for the empty production namespace" >&2
+  exit 1
+else
+  test "$?" -eq 1
+fi
 kubectl -n gitops-dev scale deployment/catalog-service --replicas=2
 kubectl -n gitops-dev wait deployment/catalog-service --for=jsonpath='{.spec.replicas}'=1 --timeout=180s
 kubectl -n argocd wait "$app" --for=jsonpath='{.status.sync.status}'=Synced --timeout=120s
