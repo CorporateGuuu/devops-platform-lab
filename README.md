@@ -21,6 +21,7 @@ The Maven build covers the Java modules. Playwright exercises the portal against
 | [Atlas request portal](docs/learn/06-angular.md) | `frontend/`, `compose.frontend.yaml` | Angular 18 catalog search, request submission, assignment tracking, API readiness and Playwright browser tests |
 | Aggregate build | `pom.xml`, `common/`, `*-service/` | Maven multi-module build, parent POM version management, dependency-convergence enforcement, unit and integration tests |
 | [Kafka event flow](docs/learn/03-kafka.md) | `orchestrator-service/`, `notification-service/`, `docker-compose.yml` | Optional transactional outbox, JSON `NeedTasked` events, a consumer that logs assignments, and real Kafka tests with Testcontainers |
+| [Disaster recovery](docs/learn/10-disaster-recovery.md) | `recovery_lab/`, `compose.dr.yaml`, `scripts/test-gitops.sh` | Checksummed PostgreSQL logical backup and fresh restore, measured recovery objectives, Elasticsearch reconstruction and GitOps Deployment recreation |
 | [Resilience](docs/learn/09-resilience.md) | `search-service/`, `load/search.js`, `scripts/check-resilience.sh` | Three additional tests for Resilience4j retry and circuit breaker behavior, k6 search checks before, during and after a real Compose outage |
 | Persistence | `orchestrator-service/src/main/resources/db/migration/`, `NeedPersistencePostgresTest` | Spring Data JPA on PostgreSQL, schema owned by Flyway migrations (Hibernate only validates), Testcontainers integration test against real Postgres 16, `memory` profile (H2) for local runs, prod credentials from a Kubernetes Secret |
 | Observability | `deploy/helm/platform-service/templates/{servicemonitor,prometheusrule,dashboard}.yaml`, `files/grafana-dashboard.json`, `deploy/observability/` | Micrometer Prometheus endpoint with latency histograms and a business counter, OpenTelemetry tracing (OTLP export, trace IDs in every log line), ServiceMonitor, alert rules for 5xx rate / p95 latency / no targets, unit-tested with `promtool test rules` in CI, Grafana dashboard shipped as a ConfigMap |
@@ -160,6 +161,26 @@ scripts/check-search.sh
 ```
 
 Open `http://localhost:4200` and try searching for “overhead”. With Chrome installed, run `npm --prefix frontend test`. The [Angular guide](docs/learn/06-angular.md) covers the request flow and local development. This practice setup has shared history and no login. Use sample data. To remove the disposable stack, run `docker compose down -v` in the same shell and then `unset COMPOSE_FILE`.
+
+## Practice disaster recovery
+
+Run from the repo root with JDK 21, Maven, Python 3.12 and Docker Compose v2.
+The drill creates a unique disposable project with loopback ports. It does not use
+the regular Compose stack or a cluster.
+
+```bash
+mvn -B -ntp verify
+python -m unittest discover -s recovery_lab/tests -v
+python -m recovery_lab drill --output recovery-evidence/first-drill
+python -m recovery_lab verify recovery-evidence/first-drill/backup
+```
+
+The report records a conservative backup-age bound, measured application and
+search recovery times, a known post-backup lost record, and rebuilt catalog
+coverage. The archive is retained locally; CI uploads only the report.
+[The recovery guide](docs/learn/10-disaster-recovery.md) explains isolated
+manual backups and restores, the separate kind deployment loss exercise,
+objectives, and production limitations. Never point this exercise at live data.
 
 ## Learning material
 

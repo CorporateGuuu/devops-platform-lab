@@ -194,6 +194,34 @@ jobs:
             exit 1
           fi
 
+  disaster-recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Test backup integrity and fail-closed restore
+        run: python -m unittest discover -s recovery_lab/tests -v
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Build recovery exercise services
+        run: mvn -B -ntp -DskipTests -pl catalog-service,orchestrator-service,search-service -am package
+      - name: Validate Compose recovery stack
+        run: docker compose --project-name platform-dr-ci --file compose.dr.yaml config --quiet
+      - name: Restore PostgreSQL and reconstruct Elasticsearch in a disposable stack
+        run: python -m recovery_lab drill --output recovery-evidence/ci
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: disaster-recovery-report
+          if-no-files-found: warn
+          path: recovery-evidence/ci/report.json
+
   terraform:
     runs-on: ubuntu-latest
     steps:

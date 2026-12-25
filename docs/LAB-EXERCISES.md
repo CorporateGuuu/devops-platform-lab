@@ -255,3 +255,39 @@ docker compose exec -T kafka /opt/kafka/bin/kafka-consumer-groups.sh \
 5. Stop both Java processes and run `docker compose down`.
 
 **Say it aloud.** “I checked the gap between the group’s bookmark and the end of the log. The worker caught up after restart without anyone resubmitting the request.”
+
+## Disaster recovery drill. Restore an authoritative record and rebuild search
+
+Use sample data only, with Docker Compose v2 and Python 3.12. Build the jars
+before the drill; it creates and cleans up a uniquely named project.
+
+```bash
+mvn -B -ntp verify
+python -m unittest discover -s recovery_lab/tests -v
+python -m recovery_lab drill --output recovery-evidence/practice-01
+cat recovery-evidence/practice-01/report.json
+python -m recovery_lab verify recovery-evidence/practice-01/backup
+```
+
+**Break it:** the drill stops the source API and database, restores to a
+separate empty database, then destroys only its own Elasticsearch anonymous
+volume. It leaves the source intact until cleanup.
+
+**Find it:** compare the source record from before the dump with the restored
+record. The intentionally submitted post-backup record should return 404.
+Before search is reconstructed, the replacement Elasticsearch must have no
+`lab-products` alias. Review the measured times in the report.
+
+**Fix it:** the drill starts the restored API, checks an exact record and a new
+write, rebuilds the search snapshot, and checks counts and queries. Try
+`--max-rpo 0.001` with a new output directory to see the objective fail even
+when restoration succeeds. Never corrupt the only copy of a backup. The
+offline tests demonstrate tampering on disposable fixtures.
+
+**Separate Kubernetes exercise:** after building the catalog, run
+`scripts/test-gitops.sh` in an environment with kind and kubectl. The disposable
+cluster test deletes the catalog Deployment after checking scale drift,
+requires a new Deployment UID and verifies healthy pods and GitOps status.
+This is stateless workload recovery, not a cluster or persistent-volume backup.
+
+Details and limits: [Milestone 10](learn/10-disaster-recovery.md).

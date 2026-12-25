@@ -85,3 +85,21 @@ Common platform / DevOps / CI questions, with full answers tied to something in 
 ---
 
 **Keep it honest.** This repo is a lab you built to practice. When you talk about it, say so: "I built a lab that mirrors this setup so I could practice it end to end." Interviewers respect that more than a vague claim.
+
+### "How do you plan and prove disaster recovery?"
+
+> I start with what the business can afford to lose (RPO) and how long
+> the service can be unavailable (RTO). In my practice lab I took a
+> PostgreSQL custom-format logical dump and a SHA-256 manifest, restored
+> it into a separate empty database, then verified the original assignment
+> through the actual API and submitted a new one. A known write after
+> the dump was absent, which illustrates the recovery point rather than
+> pretending a backup guarantees zero loss. I measured time through
+> verified service recovery. I also rebuilt the derived Elasticsearch
+> snapshot from the authoritative catalog and rehearsed stateless Deployment
+> recreation with Argo CD in kind. For a real program I'd validate encrypted,
+> isolated retention, point-in-time recovery, disaster failover and external
+> event reconciliation with the data owners. I'd report the actual drill
+> results and gaps rather than promise production recovery from a local test.
+
+See [disaster recovery](learn/10-disaster-recovery.md).
