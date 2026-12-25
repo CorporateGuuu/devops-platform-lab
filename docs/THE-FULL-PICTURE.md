@@ -218,6 +218,28 @@ The platform team would manage brokers, permissions and retention. Application t
 
 ---
 
+## Disaster recovery and business continuity
+
+A restart is not a restore. If the database storage disappears, the application
+needs a separately retained copy of its authoritative records. Git can recover
+the desired Kubernetes Deployment but not the database rows. Elasticsearch in
+this lab is a derived read model: rebuild it from the catalog rather than
+treating the search index as the system of record.
+
+The [recovery exercise](learn/10-disaster-recovery.md) stops the original
+PostgreSQL-backed API, checks a logical dump, restores it into a fresh database,
+and verifies both an exact pre-backup record and a new write through the API.
+A record submitted after the dump is deliberately absent. The exercise reports
+the backup-age upper bound and time to verified recovery against lab targets.
+It separately discards the disposable search volume and reconstructs the index.
+The kind exercise deletes the stateless catalog Deployment and checks that
+Argo CD creates a different, healthy Deployment from Git.
+
+In a real program, business owners agree on recovery point and recovery time
+objectives, backup frequency, encryption, retention, off-site copies, recovery
+ordering, and how to reconcile external effects. Test restores against those
+requirements; a successful backup command is not proof of recovery.
+
 ## 8. How the work is planned (SAFe, PI planning, VersionOne)
 
 - **Sprint:** a fixed block of work (on the program described, 3 weeks).

@@ -1,0 +1,92 @@
+# Disposable recovery exercise. Start only with a unique platform-dr-* project.
+services:
+  source-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: platformlab
+      POSTGRES_USER: platformlab
+      POSTGRES_PASSWORD: lab-only
+    healthcheck: &db-health
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "platformlab", "-d", "platformlab"]
+      interval: 2s
+      timeout: 3s
+      retries: 45
+  recovered-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: platformlab
+      POSTGRES_USER: platformlab
+      POSTGRES_PASSWORD: lab-only
+    healthcheck: *db-health
+  source-api:
+    build:
+      context: .
+      args:
+        MODULE: orchestrator-service
+    environment:
+      SPRING_PROFILES_ACTIVE: postgres
+      DB_URL: jdbc:postgresql://source-db:5432/platformlab
+      DB_USERNAME: platformlab
+      DB_PASSWORD: lab-only
+      ORCHESTRATOR_KAFKA_ENABLED: "false"
+    depends_on:
+      source-db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1::8080"
+  recovered-api:
+    build:
+      context: .
+      args:
+        MODULE: orchestrator-service
+    environment:
+      SPRING_PROFILES_ACTIVE: postgres
+      DB_URL: jdbc:postgresql://recovered-db:5432/platformlab
+      DB_USERNAME: platformlab
+      DB_PASSWORD: lab-only
+      ORCHESTRATOR_KAFKA_ENABLED: "false"
+    depends_on:
+      recovered-db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1::8080"
+  catalog:
+    build:
+      context: .
+      args:
+        MODULE: catalog-service
+    ports:
+      - "127.0.0.1::8080"
+  elasticsearch:
+    image: elasticsearch:8.17.10
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ingest.geoip.downloader.enabled: "false"
+      node.store.allow_mmap: "false"
+      ES_JAVA_OPTS: "-Xms512m -Xmx512m"
+    # An anonymous volume is deliberately discarded by the drill, not a shared volume.
+    volumes:
+      - /usr/share/elasticsearch/data
+    ports:
+      - "127.0.0.1::9200"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=2s"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+  search:
+    build:
+      context: .
+      args:
+        MODULE: search-service
+    environment:
+      SPRING_ELASTICSEARCH_URIS: http://elasticsearch:9200
+      CATALOG_URL: http://catalog:8080
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+      catalog:
+        condition: service_started
+    ports:
+      - "127.0.0.1::18082"

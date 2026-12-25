@@ -39,3 +39,28 @@ fi
 kubectl -n gitops-dev scale deployment/catalog-service --replicas=2
 kubectl -n gitops-dev wait deployment/catalog-service --for=jsonpath='{.spec.replicas}'=1 --timeout=180s
 kubectl -n argocd wait "$app" --for=jsonpath='{.status.sync.status}'=Synced --timeout=120s
+
+# Rehearse loss of the entire stateless Deployment, not just configuration drift.
+# Scope the destructive command explicitly to the freshly created kind cluster.
+recovery_started=$SECONDS
+old_uid=$(kubectl --context kind-gitops-lab -n gitops-dev get deployment/catalog-service -o jsonpath='{.metadata.uid}')
+test -n "$old_uid"
+kubectl --context kind-gitops-lab -n gitops-dev delete deployment/catalog-service --wait=true --timeout=60s
+new_uid=""
+for attempt in $(seq 1 60); do
+  new_uid=$(kubectl --context kind-gitops-lab -n gitops-dev get deployment/catalog-service --ignore-not-found -o jsonpath='{.metadata.uid}')
+  if [[ -n $new_uid && $new_uid != "$old_uid" ]]; then
+    break
+  fi
+  sleep 2
+done
+test -n "$new_uid"
+test "$new_uid" != "$old_uid"
+kubectl --context kind-gitops-lab -n gitops-dev rollout status deployment/catalog-service --timeout=120s
+kubectl --context kind-gitops-lab -n argocd wait "$app" --for=jsonpath='{.status.health.status}'=Healthy --timeout=60s
+kubectl --context kind-gitops-lab -n argocd wait "$app" --for=jsonpath='{.status.sync.status}'=Synced --timeout=60s
+python -m platform_lab health -n gitops-dev --service catalog-service --context kind-gitops-lab --json |
+  jq -e '.healthy and .replicas.ready == 1 and .pods[0].ready'
+elapsed=$((SECONDS - recovery_started))
+echo "Catalog Deployment recreated from Git: new UID and healthy pod; elapsed ${elapsed}s (lab target: 240s)"
+test "$elapsed" -le 240
