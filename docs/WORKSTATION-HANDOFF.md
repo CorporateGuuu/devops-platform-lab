@@ -1,10 +1,10 @@
 # DevOps Platform Lab workstation handoff
 
-The **devops-platform-lab** workstation uses [CorporateGuuu/devops-platform-lab](https://github.com/CorporateGuuu/devops-platform-lab). All eleven milestones are on `main`. Milestone 11 merged at `7658eab4344e2dc856399acc2e2305e32e5b4db2` (PR #11), after all six pre-merge jobs passed. Five jobs passed; the GitOps failed-job retry is in progress. Do not describe this main run as fully green yet. See verification below. Milestone 12 — Platform Engineering is the owner-approved next workstream; check current main and any open PR before continuing.
+The **devops-platform-lab** workstation uses [CorporateGuuu/devops-platform-lab](https://github.com/CorporateGuuu/devops-platform-lab). All eleven milestones are on `main`. Milestone 11 merged at `7658eab4344e2dc856399acc2e2305e32e5b4db2` (PR #11), after all six pre-merge jobs passed. All six jobs passed after the GitOps retry. See verification below. Milestone 12 — Platform Engineering is underway in [PR #12](https://github.com/CorporateGuuu/devops-platform-lab/pull/12), branch `milestone-12-platform-engineering`; check its current CI before requesting merge approval.
 
 ## Paste into a new thread
 
-> Resume the devops-platform-lab practice lab. Read docs/WORKSTATION-HANDOFF.md, check the current branch, GitHub PRs and CI, then summarize what has changed since 7658eab. All eleven milestones were merged. Check post-merge GitOps retry and current main CI, and resume the owner-approved Milestone 12 Platform Engineering PR if open. Leave merging to Fitzgerald's explicit approval.
+> Resume the devops-platform-lab practice lab. Read docs/WORKSTATION-HANDOFF.md, check the current branch, GitHub PRs and CI, then summarize what has changed since 7658eab. All eleven milestones were merged. Milestone 11 post-merge CI passed all six jobs after the GitOps retry. Check current main CI and resume the owner-approved Milestone 12 Platform Engineering PR #12 if open. Leave merging to Fitzgerald's explicit approval.
 
 ## Resume work
 Before a milestone, read README.md, docs/ (including the learning guides), any AGENTS.md and recent Git history. Check git status and fetch origin main. Preserve local edits. For a new milestone, branch from current origin/main. Check merged PRs and open branches first because this snapshot can age. Use the existing isolated checkout. Do not create a worktree unless requested. Wait for Fitzgerald to choose the next task.
@@ -92,11 +92,17 @@ unset COMPOSE_FILE
 
 [PR #11](https://github.com/CorporateGuuu/devops-platform-lab/pull/11) merged with Fitzgerald's approval after all six jobs passed in [pre-merge run 51854084195](https://github.com/CorporateGuuu/devops-platform-lab/actions/runs/51854084195).
 
-[Post-merge run 51862712502](https://github.com/CorporateGuuu/devops-platform-lab/actions/runs/51862712502): Maven, Helm, Terraform, disaster recovery and Ansible/air-gap passed. The first GitOps attempt failed downloading Argo CD (HTTP 503 after four attempts in `scripts/install-argocd-lab.sh:15`). The cluster was cleaned up. A failed-job retry was requested without changing code, disabling a check or bypassing the download. Five jobs passed; the GitOps failed-job retry is in progress. Do not describe this main run as fully green yet.
+[Post-merge run 51862712502](https://github.com/CorporateGuuu/devops-platform-lab/actions/runs/51862712502): Maven, Helm, Terraform, disaster recovery and Ansible/air-gap passed. The first GitOps attempt failed downloading Argo CD (HTTP 503 after four attempts in `scripts/install-argocd-lab.sh:15`). The cluster was cleaned up. A failed-job retry was requested without changing code, disabling a check or bypassing the download. All six jobs passed after the GitOps retry.
+
+The retry [GitOps job 160342985756](https://github.com/CorporateGuuu/devops-platform-lab/actions/runs/51862712502/job/160342985756) succeeded, restoring full 6/6 post-merge verification at the milestone merge commit.
 
 The Helm job checked 16 SLO rules with eight synthetic scenarios, and the Ansible/air-gap job passed ten SRE reader/dashboard tests. See [the SRE guide](learn/11-site-reliability.md) and [incident runbook](SRE-INCIDENT-RUNBOOK.md).
 
 The original workstation checkout was unavailable. Work was performed through the authenticated CorporateGuuu GitHub connector. Maven, Helm, OPA and Docker evidence is from GitHub Actions rather than this session's scratch directory.
+
+## Milestone 12 in progress
+
+[PR #12](https://github.com/CorporateGuuu/devops-platform-lab/pull/12) was opened from main handoff commit `7ab6f4b`. It adds a self-service service-kit generator, owner metadata, static nine-category scorecard, generated verify-only CI and a dedicated live verification job. Twelve local Python tests passed; the generated kit scored 9/9 statically. Live verification through [PR CI run 51863590938](https://github.com/CorporateGuuu/devops-platform-lab/actions/runs/51863590938) must be checked before merge. No production registry publishing, cluster deployment or external catalog registration was performed. The generated candidate registry is intentionally non-routable.
 
 ## Milestone 10 verification at a04386a
 
