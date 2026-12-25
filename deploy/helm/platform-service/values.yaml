@@ -70,6 +70,10 @@ metrics:
     errorRateThreshold: 0.05
     # Fire when the API's 95th-percentile latency stays above this for 10 minutes.
     latencyP95ThresholdSeconds: 0.5
+  # Request availability SLO rules are rendered only when prometheusRule is enabled.
+  slo:
+    enabled: true
+    availabilityObjective: 0.999
   dashboard:
     enabled: false
     # Grafana's sidecar loads every ConfigMap with this label as a dashboard.

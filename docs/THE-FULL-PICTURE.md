@@ -240,6 +240,27 @@ objectives, backup frequency, encryption, retention, off-site copies, recovery
 ordering, and how to reconcile external effects. Test restores against those
 requirements; a successful backup command is not proof of recovery.
 
+## Site reliability engineering: decide whether reliability is good enough
+
+Monitoring tells us what is happening; SRE turns those observations into
+a target and an operating decision. The [SRE guide](learn/11-site-reliability.md)
+defines an illustrative 99.9% request availability objective over the last
+30 days. Its error budget is 0.1% of observed requests, so the system compares
+the share of HTTP 5xx responses with that allowance. Multi-window alerts
+require both a long and short window: a continuing fast burn or a slower
+sustained burn deserves attention, while an old incident that has ended
+should not keep paging the team. An exhausted budget can still require a
+release hold after the burn stops.
+
+The shared chart publishes the recording rules and Grafana panels. The
+read-only `python -m sre_lab` command checks a fresh recorded release-review
+signal through a local Prometheus port-forward; it never deploys. No observed
+traffic is unknown, not perfect reliability. The [incident runbook](SRE-INCIDENT-RUNBOOK.md)
+explains triage, mitigation, verification, and a blameless follow-up.
+The service metric cannot see failures before requests reach the app or
+prove full 30-day retention, so a real program needs end-to-end synthetic
+checks, a reviewed objective and a documented release policy.
+
 ## 8. How the work is planned (SAFe, PI planning, VersionOne)
 
 - **Sprint:** a fixed block of work (on the program described, 3 weeks).
