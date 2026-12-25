@@ -178,6 +178,14 @@ The platform team's part is the plumbing: the chart templates, the NetworkPolicy
 
 ---
 
+## When a dependency stops answering
+
+Catalog refresh and product search have different failure modes. Resilience4j limits repeated catalog calls during a refresh. The search endpoint keeps using the last published Elasticsearch snapshot. That buys availability at the cost of freshness. If Elasticsearch itself goes down, the snapshot cannot help.
+
+The [resilience guide](learn/09-resilience.md) shows how to test both sides of that trade-off with k6 and how to prove that a refresh actually recovered.
+
+---
+
 ## 7b. What happens after assignment (Kafka)
 
 In this practice lab, the orchestrator can save a pending event with the assignment. After commit a worker sends `NeedTasked` to Kafka. The notification service reads it and logs the supplier and need ID. An unavailable broker leaves work in the database. An unavailable consumer leaves work in Kafka. That distinction tells you where to look when notifications are late.

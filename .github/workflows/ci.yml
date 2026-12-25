@@ -37,6 +37,12 @@ jobs:
           for svc in catalog-service orchestrator-service notification-service; do
             docker build --build-arg MODULE=$svc -t $svc:ci .
           done
+      - name: Install checksum-verified k6
+        run: |
+          curl -fsSL --retry 3 https://github.com/grafana/k6/releases/download/v1.0.0/k6-v1.0.0-linux-amd64.tar.gz -o "$RUNNER_TEMP/k6.tar.gz"
+          echo "5eb2236bc76a3c5cced12aaf0fd76c4b1ceac5ea040c70388a3d272b46595b59  $RUNNER_TEMP/k6.tar.gz" | sha256sum -c -
+          tar xzf "$RUNNER_TEMP/k6.tar.gz" --strip-components=1 -C "$RUNNER_TEMP" k6-v1.0.0-linux-amd64/k6
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
       - name: Smoke test the orchestrator image
         run: |
           docker run -d --name orch -p 8080:8080 orchestrator-service:ci
@@ -84,6 +90,8 @@ jobs:
           trap 'docker compose down -v' EXIT
           trap 'docker compose logs --tail=80' ERR
           docker compose up -d --build
+          scripts/check-resilience.sh
+          # Verify repeated refreshes and exact filters still work after recovery.
           scripts/check-search.sh
 
   helm:
