@@ -24,6 +24,7 @@ The Maven build covers the Java modules. Playwright exercises the portal against
 | [Disaster recovery](docs/learn/10-disaster-recovery.md) | `recovery_lab/`, `compose.dr.yaml`, `scripts/test-gitops.sh` | Checksummed PostgreSQL logical backup and fresh restore, measured recovery objectives, Elasticsearch reconstruction and GitOps Deployment recreation |
 | [Resilience](docs/learn/09-resilience.md) | `search-service/`, `load/search.js`, `scripts/check-resilience.sh` | Three additional tests for Resilience4j retry and circuit breaker behavior, k6 search checks before, during and after a real Compose outage |
 | Persistence | `orchestrator-service/src/main/resources/db/migration/`, `NeedPersistencePostgresTest` | Spring Data JPA on PostgreSQL, schema owned by Flyway migrations (Hibernate only validates), Testcontainers integration test against real Postgres 16, `memory` profile (H2) for local runs, prod credentials from a Kubernetes Secret |
+| [Site reliability engineering](docs/learn/11-site-reliability.md) | `deploy/helm/platform-service/templates/slo-rule.yaml`, `deploy/observability/slo-rules.test.yaml`, `sre_lab/` | Request availability SLO, observed 30-day error budget, multi-window burn alerts, Grafana panels and a fail-closed read-only release-review signal |
 | Observability | `deploy/helm/platform-service/templates/{servicemonitor,prometheusrule,dashboard}.yaml`, `files/grafana-dashboard.json`, `deploy/observability/` | Micrometer Prometheus endpoint with latency histograms and a business counter, OpenTelemetry tracing (OTLP export, trace IDs in every log line), ServiceMonitor, alert rules for 5xx rate / p95 latency / no targets, unit-tested with `promtool test rules` in CI, Grafana dashboard shipped as a ConfigMap |
 | [Elasticsearch search](docs/learn/05-elasticsearch.md) | `search-service/`, `compose.search.yaml` | Ranked catalog search, exact filters, paginated results, snapshot rebuilds and alias switching. See the [Kinetica migration note](docs/KINETICA-MIGRATION.md). |
 | [Security practice](docs/learn/08-security.md) | `security/`, `scripts/sign-build.sh`, `orchestrator-service/` | CycloneDX Java inventory, Cosign-signed JAR and inventory checksums, OPA checks on Helm output and scoped OAuth2 JWT access to needs in the prod profile. Local and dev demos remain open. |
@@ -181,6 +182,31 @@ coverage. The archive is retained locally; CI uploads only the report.
 [The recovery guide](docs/learn/10-disaster-recovery.md) explains isolated
 manual backups and restores, the separate kind deployment loss exercise,
 objectives, and production limitations. Never point this exercise at live data.
+
+## Practice site reliability engineering
+
+From the repo root, with Helm, yq, promtool (2.54.1 in CI) and Python 3.12:
+
+```bash
+scripts/check-alert-rules.sh
+python -m unittest discover -s sre_lab/tests -v
+```
+
+The chart ships a dedicated request availability SLO PrometheusRule for
+monitoring-enabled environments. The synthetic scenarios prove healthy
+traffic, counter resets, budget consumption, multi-window burn conditions,
+recovery and the absence of a signal when no requests are observed. The
+Python reader checks the recorded gate using a local Prometheus port-forward:
+
+```bash
+python -m sre_lab --service catalog-service --namespace lab
+```
+
+The namespace must match the installed chart and the monitoring system must
+already be available. Exit 0 is a favorable SLO review signal, 1 is hold,
+and 2 is unknown. This does not deploy or authorize a release. See the
+[learning guide](docs/learn/11-site-reliability.md) and
+[incident runbook](docs/SRE-INCIDENT-RUNBOOK.md) for scope, targets and limitations.
 
 ## Learning material
 

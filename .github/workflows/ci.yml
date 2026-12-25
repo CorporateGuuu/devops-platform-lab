@@ -153,7 +153,7 @@ jobs:
         run: |
           curl -sSfL https://github.com/prometheus/prometheus/releases/download/v2.54.1/prometheus-2.54.1.linux-amd64.tar.gz \
             | tar xz --strip-components=1 -C /usr/local/bin prometheus-2.54.1.linux-amd64/promtool
-      - name: Alert rules parse and fire on test data (promtool unit tests)
+      - name: Alert and SLO rules parse and behave on synthetic data (promtool unit tests)
         run: scripts/check-alert-rules.sh
 
   gitops:
@@ -256,3 +256,5 @@ jobs:
           ansible-lint site.yml
       - name: Air-gap tooling tests
         run: pytest -q airgap/tests
+      - name: SLO release-review CLI and dashboard tests
+        run: python -m unittest discover -s sre_lab/tests -v

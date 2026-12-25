@@ -103,3 +103,20 @@ Common platform / DevOps / CI questions, with full answers tied to something in 
 > results and gaps rather than promise production recovery from a local test.
 
 See [disaster recovery](learn/10-disaster-recovery.md).
+
+### "How do you use SLOs and error budgets to make release decisions?"
+
+> An SLI is a measured behavior, an SLO is an internal reliability target and
+> an SLA is a business commitment. In my practice lab I counted instrumented
+> API responses, treated 5xx as availability errors and defined a 99.9%
+> request SLO over observed samples in a 30-day window. A 0.1% allowance
+> makes a 2% error rate a 20x burn. I implemented both a 1h/5m fast and a
+> 6h/30m slow signal so a bad historical window alone doesn't page people.
+> I used Prometheus rule tests to prove healthy, burning, recovered, reset
+> and unknown cases, and a read-only CLI to hold review if the observed
+> budget was exhausted, burn active or telemetry missing. I would pair this
+> with synthetic end-to-end checks, verify full retention and negotiate the
+> error-budget policy with the actual service owners before making it a
+> production release gate. I would not call my lab's target an SLA.
+
+See [site reliability engineering](learn/11-site-reliability.md).

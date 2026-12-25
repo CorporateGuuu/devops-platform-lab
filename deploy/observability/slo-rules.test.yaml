@@ -1,0 +1,220 @@
+# Test the rendered Helm rules with synthetic Micrometer counters.
+rule_files:
+  - slo-rules.yaml
+
+evaluation_interval: 1m
+
+tests:
+  # Healthy, including valid 422 business responses. No 5xx series is normal.
+  # Massive actuator and other-namespace errors must not affect this SLO.
+  - interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_count{job="orchestrator-service",namespace="lab",uri="/api/needs",status="201",pod="a"}'
+        values: '0+1000x20'
+      - series: 'http_server_requests_seconds_count{job="orchestrator-service",namespace="lab",uri="/api/needs",status="422",pod="b"}'
+        values: '0+25x20'
+      - series: 'http_server_requests_seconds_count{job="orchestrator-service",namespace="lab",uri="/actuator/health",status="503"}'
+        values: '0+10000x20'
+      - series: 'http_server_requests_seconds_count{job="orchestrator-service",namespace="prod",uri="/api/needs",status="500"}'
+        values: '0+10000x20'
+    promql_expr_test:
+      - expr: platform_service:slo_error_ratio:rate5m
+        eval_time: 15m
+        exp_samples:
+          - labels: 'platform_service:slo_error_ratio:rate5m{service="orchestrator-service",namespace="lab"}'
+            value: 0
+      - expr: platform_service:slo_availability:ratio30d
+        eval_time: 15m
+        exp_samples:
+          - labels: 'platform_service:slo_availability:ratio30d{service="orchestrator-service",namespace="lab"}'
+            value: 1
+      - expr: platform_service:slo_error_budget_remaining:ratio30d
+        eval_time: 15m
+        exp_samples:
+          - labels: 'platform_service:slo_error_budget_remaining:ratio30d{service="orchestrator-service",namespace="lab"}'
+            value: 1
+      - expr: platform_service:slo_release_gate:ready
+        eval_time: 15m
+        exp_samples:
+          - labels: 'platform_service:slo_release_gate:ready{service="orchestrator-service",namespace="lab"}'
+            value: 1
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: PlatformServiceSLOFastBurn
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: PlatformServiceSLOSlowBurn
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: PlatformServiceSLOBudgetExhausted
+        exp_alerts: []
+
+  # Half of the 0.1% request-error allowance is consumed: 0.05% errors.
+  - interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_count{job="orchestrator-service",namespace="lab",uri="/api/needs",status="201"}'
+        values: '0+9995x20'
+      - series: 'http_server_requests_seconds_count{job="orchestrator-service",namespace="lab",uri="/api/needs",status="500"}'
+        values: '0+5x20'
+    promql_expr_test:
+      - expr: platform_service:slo_error_budget_remaining:ratio30d > bool 0.49
+        eval_time: 15m
+        exp_samples:
+          - labels: '{service="orchestrator-service",namespace="lab"}'
+            value: 1
+      - expr: platform_service:slo_error_budget_remaining:ratio30d < bool 0.51
+        eval_time: 15m
+        exp_samples:
+          - labels: '{service="orchestrator-service",namespace="lab"}'
+            value: 1
+      - expr: platform_service:slo_release_gate:ready
+        eval_time: 15m
+        exp_samples:
+          - labels: 'platform_service:slo_release_gate:ready{service="orchestrator-service",namespace="lab"}'
+            value: 1
+
+  # 2% errors = about 20x the 0.1% budget. Both fast windows exceed 14.4x.
+  - interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_count{job="orchestrator-service",namespace="lab",uri="/api/needs",status="201",pod="a"}'
+        values: '0+98x75'
+      - series: 'http_server_requests_seconds_count{job="orchestrator-service",namespace="lab",uri="/api/needs",status="500",pod="b"}'
+        values: '0+2x75'
+    promql_expr_test:
+      - expr: platform_service:slo_burn_rate:rate5m > bool 14.4
+        eval_time: 70m
+        exp_samples:
+          - labels: '{service="orchestrator-service",namespace="lab"}'
+            value: 1
+      - expr: platform_service:slo_error_budget_remaining:ratio30d < bool 0
+        eval_time: 70m
+        exp_samples:
+          - labels: '{service="orchestrator-service",namespace="lab"}'
+            value: 1
+      - expr: platform_service:slo_release_gate:ready
+        eval_time: 70m
+        exp_samples:
+          - labels: 'platform_service:slo_release_gate:ready{service="orchestrator-service",namespace="lab"}'
+            value: 0
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: PlatformServiceSLOFastBurn
+        exp_alerts: []
+      - eval_time: 70m
+        alertname: PlatformServiceSLOFastBurn
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              service: orchestrator-service
+              namespace: lab
+            exp_annotations:
+              summary: "orchestrator-service fast availability-budget burn"
+              description: "Both 1h and 5m burn rates exceed 14.4x. Triage availability with the SRE runbook."
+      - eval_time: 70m
+        alertname: PlatformServiceSLOBudgetExhausted
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              service: orchestrator-service
+              namespace: lab
+            exp_annotations:
+              summary: "orchestrator-service has exhausted its observed error budget"
+              description: "Pause risky releases and review the observed 30-day request error ratio."
+
+  # 0.8% errors = 8x. Slow burn should alert, fast should not.
+  - interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_count{job="orchestrator-service",namespace="lab",uri="/api/needs",status="201"}'
+        values: '0+992x370'
+      - series: 'http_server_requests_seconds_count{job="orchestrator-service",namespace="lab",uri="/api/needs",status="500"}'
+        values: '0+8x370'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: PlatformServiceSLOSlowBurn
+        exp_alerts: []
+      - eval_time: 366m
+        alertname: PlatformServiceSLOFastBurn
+        exp_alerts: []
+      - eval_time: 366m
+        alertname: PlatformServiceSLOSlowBurn
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              service: orchestrator-service
+              namespace: lab
+            exp_annotations:
+              summary: "orchestrator-service sustained availability-budget burn"
+              description: "Both 6h and 30m burn rates exceed 6x. Investigate before the budget is exhausted."
+
+  # A previous incident left long-window errors and budget debt, but the last
+  # 40 minutes have no errors. Both short-window burn alerts must stop firing.
+  - interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_count{job="orchestrator-service",namespace="lab",uri="/api/needs",status="201"}'
+        values: '0+980x420'
+      - series: 'http_server_requests_seconds_count{job="orchestrator-service",namespace="lab",uri="/api/needs",status="500"}'
+        values: '0+20x380 7600x40'
+    alert_rule_test:
+      - eval_time: 420m
+        alertname: PlatformServiceSLOFastBurn
+        exp_alerts: []
+      - eval_time: 420m
+        alertname: PlatformServiceSLOSlowBurn
+        exp_alerts: []
+    promql_expr_test:
+      - expr: platform_service:slo_burn_rate:rate6h > bool 6
+        eval_time: 420m
+        exp_samples:
+          - labels: '{service="orchestrator-service",namespace="lab"}'
+            value: 1
+      - expr: platform_service:slo_release_gate:ready
+        eval_time: 420m
+        exp_samples:
+          - labels: 'platform_service:slo_release_gate:ready{service="orchestrator-service",namespace="lab"}'
+            value: 0
+
+  # Zero requests is not perfect availability. A missing API metric is also
+  # unknown, even if other services and targets are healthy.
+  - interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_count{job="orchestrator-service",namespace="lab",uri="/api/needs",status="201"}'
+        values: '0x20'
+      - series: 'up{job="orchestrator-service",namespace="lab"}'
+        values: '1x20'
+    promql_expr_test:
+      - expr: platform_service:slo_availability:ratio30d
+        eval_time: 15m
+        exp_samples: []
+      - expr: platform_service:slo_release_gate:ready
+        eval_time: 15m
+        exp_samples: []
+  - interval: 1m
+    input_series:
+      - series: 'up{job="orchestrator-service",namespace="lab"}'
+        values: '1x10'
+      - series: 'http_server_requests_seconds_count{job="catalog-service",namespace="lab",uri="/api/products",status="200"}'
+        values: '0+99x10'
+    promql_expr_test:
+      - expr: platform_service:slo_release_gate:ready
+        eval_time: 5m
+        exp_samples: []
+
+  # Both counters reset before the evaluation. rate must operate per counter
+  # before aggregation; the observed error ratio remains approximately 1%.
+  - interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_count{job="orchestrator-service",namespace="lab",uri="/api/needs",status="201",pod="a"}'
+        values: '0+99x8 0+99x8'
+      - series: 'http_server_requests_seconds_count{job="orchestrator-service",namespace="lab",uri="/api/needs",status="500",pod="a"}'
+        values: '0+1x8 0+1x8'
+    promql_expr_test:
+      - expr: platform_service:slo_error_ratio:rate5m > bool 0.009
+        eval_time: 11m
+        exp_samples:
+          - labels: '{service="orchestrator-service",namespace="lab"}'
+            value: 1
+      - expr: platform_service:slo_error_ratio:rate5m < bool 0.011
+        eval_time: 11m
+        exp_samples:
+          - labels: '{service="orchestrator-service",namespace="lab"}'
+            value: 1

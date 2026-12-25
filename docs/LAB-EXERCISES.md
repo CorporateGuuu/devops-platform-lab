@@ -291,3 +291,37 @@ requires a new Deployment UID and verifies healthy pods and GitOps status.
 This is stateless workload recovery, not a cluster or persistent-volume backup.
 
 Details and limits: [Milestone 10](learn/10-disaster-recovery.md).
+
+## SRE drill. Decide what the error budget is telling you
+
+Use Helm, yq, promtool and Python 3.12 from the repo root.
+
+```bash
+scripts/check-alert-rules.sh
+python -m unittest discover -s sre_lab/tests -v
+```
+
+**Break it:** inspect the scenarios in
+`deploy/observability/slo-rules.test.yaml`. They simulate error ratios of
+2% (fast burn) and 0.8% (slow burn), a recovered short window, counter resets
+and missing traffic. The tests render the actual Helm rules; they do not
+send real failing requests to production.
+
+**Find it:** with 99.9% request availability the 0.1% budget makes a 2% error
+ratio about 20x burn. Use the budget panel to decide whether an incident left
+budget debt, even if both short burn windows have returned to zero.
+Probe traffic and another namespace do not count.
+
+**Fix it:** follow the [incident runbook](SRE-INCIDENT-RUNBOOK.md). In a
+monitoring-enabled disposable lab, port-forward the reviewed Prometheus
+service; read the signal for the actual service and namespace:
+
+```bash
+python -m sre_lab --service catalog-service --namespace lab
+echo $?
+```
+
+Exit 0 means SLO inputs support review, 1 means hold, 2 means unknown.
+Stopping the port-forward should return 2, rather than approve a release.
+Do not stop or mutate a shared monitoring stack. The [SRE walkthrough](learn/11-site-reliability.md)
+explains what the numbers prove and what they cannot prove.

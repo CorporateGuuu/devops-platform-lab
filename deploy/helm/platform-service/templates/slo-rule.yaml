@@ -1,0 +1,95 @@
+{{- if and .Values.metrics.prometheusRule.enabled .Values.metrics.slo.enabled }}
+{{- $name := include "platform-service.name" . }}
+{{- $ns := .Release.Namespace }}
+{{- $objective := float64 .Values.metrics.slo.availabilityObjective }}
+{{- if or (le $objective 0.0) (ge $objective 1.0) }}
+{{- fail "metrics.slo.availabilityObjective must be between 0 and 1 (exclusive)" }}
+{{- end }}
+{{- $api := printf "job=%q,namespace=%q,uri=~%q" $name $ns "/api(/.*)?" }}
+{{- $labels := printf "service=%q,namespace=%q" $name $ns }}
+# The SLO observes HTTP requests that reach instrumented /api routes only.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ $name }}-slo
+  labels:
+    {{- include "platform-service.labels" . | nindent 4 }}
+    {{- with .Values.metrics.prometheusRule.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  groups:
+    - name: {{ $name }}.availability-slo
+      interval: 1m
+      rules:
+        - record: platform_service:slo_availability_objective:ratio
+          expr: vector({{ $objective }})
+          labels:
+            service: {{ $name }}
+            namespace: {{ $ns | quote }}
+        {{- range $window := list "5m" "30m" "1h" "6h" "30d" }}
+        # A missing 5xx series is zero only when observed traffic exists.
+        # rate before sum handles resets per replica. No requests means no ratio.
+        - record: platform_service:slo_error_ratio:rate{{ $window }}
+          expr: |
+            (
+              sum(rate(http_server_requests_seconds_count{ {{- $api }},status=~"5.."}[{{ $window }}]))
+                or (0 * sum(rate(http_server_requests_seconds_count{ {{- $api }}}[{{ $window }}])))
+            )
+            / sum(rate(http_server_requests_seconds_count{ {{- $api }}}[{{ $window }}]))
+            and (sum(rate(http_server_requests_seconds_count{ {{- $api }}}[{{ $window }}])) > 0)
+          labels:
+            service: {{ $name }}
+            namespace: {{ $ns | quote }}
+        {{- end }}
+        {{- range $window := list "5m" "30m" "1h" "6h" }}
+        - record: platform_service:slo_burn_rate:rate{{ $window }}
+          expr: platform_service:slo_error_ratio:rate{{ $window }}{ {{- $labels }}} / (1 - {{ $objective }})
+        {{- end }}
+        - record: platform_service:slo_availability:ratio30d
+          expr: 1 - platform_service:slo_error_ratio:rate30d{ {{- $labels }}}
+        - record: platform_service:slo_error_budget_remaining:ratio30d
+          # Negative values explicitly show an overspent budget.
+          expr: 1 - platform_service:slo_error_ratio:rate30d{ {{- $labels }}} / (1 - {{ $objective }})
+        - record: platform_service:slo_release_gate:ready
+          # Require all five observed windows. An absent ratio propagates to an
+          # absent gate, not an optimistic 1. This is a review signal only.
+          expr: |
+            (platform_service:slo_error_budget_remaining:ratio30d{ {{- $labels }}} > bool 0)
+            * (1 - (
+                (platform_service:slo_burn_rate:rate1h{ {{- $labels }}} > bool 14.4)
+                * (platform_service:slo_burn_rate:rate5m{ {{- $labels }}} > bool 14.4)
+              ))
+            * (1 - (
+                (platform_service:slo_burn_rate:rate6h{ {{- $labels }}} > bool 6)
+                * (platform_service:slo_burn_rate:rate30m{ {{- $labels }}} > bool 6)
+              ))
+        - alert: PlatformServiceSLOFastBurn
+          expr: |
+            (platform_service:slo_burn_rate:rate1h{ {{- $labels }}} > 14.4)
+            and (platform_service:slo_burn_rate:rate5m{ {{- $labels }}} > 14.4)
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "{{ $name }} fast availability-budget burn"
+            description: "Both 1h and 5m burn rates exceed 14.4x. Triage availability with the SRE runbook."
+        - alert: PlatformServiceSLOSlowBurn
+          expr: |
+            (platform_service:slo_burn_rate:rate6h{ {{- $labels }}} > 6)
+            and (platform_service:slo_burn_rate:rate30m{ {{- $labels }}} > 6)
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $name }} sustained availability-budget burn"
+            description: "Both 6h and 30m burn rates exceed 6x. Investigate before the budget is exhausted."
+        - alert: PlatformServiceSLOBudgetExhausted
+          expr: platform_service:slo_error_budget_remaining:ratio30d{ {{- $labels }}} <= 0
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $name }} has exhausted its observed error budget"
+            description: "Pause risky releases and review the observed 30-day request error ratio."
+{{- end }}
