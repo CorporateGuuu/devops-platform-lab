@@ -87,6 +87,14 @@ The catch: building all 80 apps on every change is slow. So on a pull request we
 
 ---
 
+## Security checks along the way
+
+A dependency advisory starts with the CycloneDX inventory. Cosign verifies the signed list of inventory and JAR hashes. OPA inspects the Helm Deployment before rollout. Once the orchestrator runs with the JWT profile, Spring checks each caller’s access token and scope. A passing build grants nobody permission to submit a need.
+
+The [security guide](learn/08-security.md) shows where each check runs and explains the limits of a temporary signing key and CI-only policy enforcement.
+
+---
+
 ## 4. The air gap (why dependencies are the hard part)
 
 On a classified network there's **no internet**. Maven normally downloads libraries from Maven Central. On the high side it can't.

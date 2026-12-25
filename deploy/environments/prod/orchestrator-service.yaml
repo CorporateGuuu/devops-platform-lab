@@ -19,7 +19,17 @@ springConfig:
 # from a Secret synced from Secrets Manager (e.g. External Secrets), never from this file.
 env:
   - name: SPRING_PROFILES_ACTIVE
-    value: postgres
+    value: postgres,jwt
+  - name: JWT_ISSUER
+    valueFrom:
+      configMapKeyRef:
+        name: orchestrator-jwt
+        key: issuer
+  - name: JWT_PUBLIC_KEY
+    valueFrom:
+      configMapKeyRef:
+        name: orchestrator-jwt
+        key: public.pem
   - name: DB_URL
     valueFrom:
       secretKeyRef:

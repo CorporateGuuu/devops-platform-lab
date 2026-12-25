@@ -74,4 +74,10 @@ Common platform / DevOps / CI questions, with full answers tied to something in 
 
 ---
 
+### How do you check what ships and who can use it?
+
+“In my practice lab I generated a CycloneDX inventory and signed a checksum list covering it and the service JARs. I changed a copy and watched Cosign reject it. I also used OPA to stop a writable root filesystem in CI. At request time I checked the token signature, issuer, audience and expiry, then required different scopes for reading and submitting needs. I tested both 401 and 403 responses. My signing key lasted one build, so I’d require a trusted release identity before relying on that signature across environments.”
+
+---
+
 **Keep it honest.** This repo is a lab you built to practice. When you talk about it, say so: "I built a lab that mirrors this setup so I could practice it end to end." Interviewers respect that more than a vague claim.

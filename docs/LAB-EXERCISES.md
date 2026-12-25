@@ -79,6 +79,21 @@ Expect the desired count to go from one to two and back to one. Check the sync e
 **Fix it:** raise the limit, or lower `-XX:MaxRAMPercentage` in the Dockerfile.
 **Say it:** "Exit 137 plus OOMKilled means the container hit its memory limit. With Java I size the heap as a percentage of the container limit so it adapts instead of guessing."
 
+## Security drill. Catch a writable container before rollout
+
+Use Helm and OPA from the [security guide](learn/08-security.md). Run at the repo root. This changes only the rendered text flowing through the pipe.
+
+```bash
+scripts/check-policy.sh
+helm template catalog-service deploy/helm/platform-service \
+  -f deploy/environments/dev/catalog-service.yaml --show-only templates/deployment.yaml |
+  sed 's/readOnlyRootFilesystem: true/readOnlyRootFilesystem: false/' |
+  opa eval --stdin-input --data security/deployment.rego --format pretty --fail-defined 'data.platform.deny[_]'
+echo "$?"
+```
+
+The clean check should pass. The second check should name the app container, require a read-only root filesystem and return 1. Look in `deploy/helm/platform-service/templates/deployment.yaml` for the writable `/tmp` volume. Explain why the JVM can still use temporary files. Rerun the clean check and confirm it passes without changing the cluster.
+
 ## Drill 5: NetworkPolicy blocks a call
 
 ```bash
