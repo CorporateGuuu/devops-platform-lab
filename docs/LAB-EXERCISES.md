@@ -358,3 +358,32 @@ The script builds the service, tests the API/probes/metrics, renders both
 profiles, runs OPA and removes its own loopback-only test container.
 No deployment is authorized. [Milestone 12](learn/12-platform-engineering.md)
 explains the golden path and remaining production controls.
+
+
+## Progressive delivery drill. Promote and roll back a candidate
+
+With JDK 21, Maven, Docker, kind, kubectl, Helm and Python 3.12:
+
+```bash
+python -m unittest discover -s progressive_lab/tests -v
+mvn -B -ntp -pl catalog-service -am package
+mkdir -p progressive-evidence
+python -m progressive_lab --output progressive-evidence/rehearsal-01
+cat progressive-evidence/rehearsal-01/report.json
+```
+
+**Break it:** the exercise scales only the disposable green release to zero
+and closes its local port forward after selecting the first canary weight
+or blue-green cutover. It also supplies a synthetic SRE hold and missing
+gate. Do not stop a shared cluster or edit real routing.
+
+**Find it:** examine the traffic window request totals, per-slot errors, p95
+latency and SRE evaluation. A 10% failed canary sends 10 of 100 requests to
+green; a failed full cutover sends all 100. A hold or unknown blocks exposure.
+
+**Fix it:** the exercise routes all new requests to blue and verifies 100
+successful blue requests, then restores the disposable candidate before the
+next test. The cluster and forwards are removed on exit. Inspect the JSON
+report for six expected outcomes and any cleanup errors. These are synthetic
+traffic and mocked Prometheus inputs, not a production release. See
+[Milestone 13](learn/13-progressive-delivery.md).

@@ -24,6 +24,7 @@ The Maven build covers the Java modules. Playwright exercises the portal against
 | [Disaster recovery](docs/learn/10-disaster-recovery.md) | `recovery_lab/`, `compose.dr.yaml`, `scripts/test-gitops.sh` | Checksummed PostgreSQL logical backup and fresh restore, measured recovery objectives, Elasticsearch reconstruction and GitOps Deployment recreation |
 | [Resilience](docs/learn/09-resilience.md) | `search-service/`, `load/search.js`, `scripts/check-resilience.sh` | Three additional tests for Resilience4j retry and circuit breaker behavior, k6 search checks before, during and after a real Compose outage |
 | Persistence | `orchestrator-service/src/main/resources/db/migration/`, `NeedPersistencePostgresTest` | Spring Data JPA on PostgreSQL, schema owned by Flyway migrations (Hibernate only validates), Testcontainers integration test against real Postgres 16, `memory` profile (H2) for local runs, prod credentials from a Kubernetes Secret |
+| [Progressive delivery](docs/learn/13-progressive-delivery.md) | `progressive_lab/` | Two disposable Helm releases, weighted loopback canary, blue-green cutover, fail-closed SRE fixture input, measured recovery and rollback |
 | [Platform engineering](docs/learn/12-platform-engineering.md) | `developer_platform/` | Self-service service scaffolding, owner metadata, nine-category scorecard, generated verify-only CI and live container smoke |
 | [Site reliability engineering](docs/learn/11-site-reliability.md) | `deploy/helm/platform-service/templates/slo-rule.yaml`, `deploy/observability/slo-rules.test.yaml`, `sre_lab/` | Request availability SLO, observed 30-day error budget, multi-window burn alerts, Grafana panels and a fail-closed read-only release-review signal |
 | Observability | `deploy/helm/platform-service/templates/{servicemonitor,prometheusrule,dashboard}.yaml`, `files/grafana-dashboard.json`, `deploy/observability/` | Micrometer Prometheus endpoint with latency histograms and a business counter, OpenTelemetry tracing (OTLP export, trace IDs in every log line), ServiceMonitor, alert rules for 5xx rate / p95 latency / no targets, unit-tested with `promtool test rules` in CI, Grafana dashboard shipped as a ConfigMap |
@@ -227,6 +228,25 @@ and curl. The kit has an owner record, synthetic API, telemetry, dev/prod
 candidate profiles, tests and verify-only CI. A 9/9 static score is not a
 live deployment, SLO measurement or production authorization. The generated
 registry is deliberately invalid. See the [platform engineering guide](docs/learn/12-platform-engineering.md).
+
+## Practice progressive delivery
+
+With Python 3.12, JDK 21, Maven, Docker, kind, kubectl and Helm:
+
+```bash
+python -m unittest discover -s progressive_lab/tests -v
+mvn -B -ntp -pl catalog-service -am package
+mkdir -p progressive-evidence
+python -m progressive_lab --output progressive-evidence/rehearsal-01
+```
+
+The drill creates two Helm releases in a fresh disposable kind cluster
+and exercises a local weighted gateway. It tests canary, blue-green,
+candidate loss, stable restoration, and synthetic SRE hold or unknown
+signals using the existing SRE reader. It records the actual request
+counts, errors and p95 latency. This is not an ingress controller, actual
+production promotion or a live 30-day SLO. See the
+[progressive delivery guide](docs/learn/13-progressive-delivery.md).
 
 ## Learning material
 
