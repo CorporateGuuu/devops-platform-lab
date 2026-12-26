@@ -12,3 +12,5 @@ __pycache__/
 *.tfplan
 airgap/out/
 recovery-evidence/
+
+developer-out/

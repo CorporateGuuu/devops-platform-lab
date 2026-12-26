@@ -325,3 +325,36 @@ Exit 0 means SLO inputs support review, 1 means hold, 2 means unknown.
 Stopping the port-forward should return 2, rather than approve a release.
 Do not stop or mutate a shared monitoring stack. The [SRE walkthrough](learn/11-site-reliability.md)
 explains what the numbers prove and what they cannot prove.
+
+
+## Platform engineering drill. Onboard a service without copying a repository manually
+
+Use Python 3.12 from the repo root. Create a fresh output directory, not an
+existing service checkout.
+
+```bash
+python -m unittest discover -s developer_platform/tests -v
+mkdir -p developer-out
+python -m developer_platform scaffold --service inquiry-service \
+  --owner platform-team --tag 0123456789ab --output developer-out/inquiry
+python -m developer_platform score developer-out/inquiry
+```
+
+**Break it:** in the generated practice copy only, set
+`networkPolicy.enabled` to false in `profiles/prod.json`. Rerun the score.
+
+**Find it:** identify the environment-profile failure, the owner in
+`service.json`, and the exact source of the inherited chart defaults.
+Review why a static nine-category score cannot prove running behavior.
+
+**Fix it:** restore the network policy and confirm that the score is 9/9.
+With JDK 21, Maven 3.9+, Helm, OPA, Docker and curl available, run:
+
+```bash
+(cd developer-out/inquiry && bash scripts/verify-service.sh)
+```
+
+The script builds the service, tests the API/probes/metrics, renders both
+profiles, runs OPA and removes its own loopback-only test container.
+No deployment is authorized. [Milestone 12](learn/12-platform-engineering.md)
+explains the golden path and remaining production controls.

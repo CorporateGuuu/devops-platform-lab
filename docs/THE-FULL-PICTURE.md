@@ -261,6 +261,20 @@ The service metric cannot see failures before requests reach the app or
 prove full 30-day retention, so a real program needs end-to-end synthetic
 checks, a reviewed objective and a documented release policy.
 
+## Platform engineering: make the safe path the easy path
+
+Platform engineering turns repeated setup work into a maintained internal
+product. In this lab the self-service CLI takes service identity, team owner
+and revision, then assembles an independently buildable kit using the common
+Maven parent, non-root Dockerfile, Helm chart, policy and SLO templates.
+It produces local catalog metadata, a runbook and a PR verification workflow.
+A static scorecard checks onboarding expectations; the pipeline then proves
+that the generated service builds, renders safely and responds in a real
+container. The developer owns their application; the platform team owns its
+baseline and support. A human still owns promotion decisions. This lab makes
+no registry push or cluster mutation, and does not stand up a catalog server.
+See [the golden-path exercise](learn/12-platform-engineering.md).
+
 ## 8. How the work is planned (SAFe, PI planning, VersionOne)
 
 - **Sprint:** a fixed block of work (on the program described, 3 weeks).
@@ -288,6 +302,7 @@ If you can draw section 2 for *their* system on a whiteboard by day 30, you're a
 
 | You hear… | Look at… |
 |---|---|
+| "developer platform / golden path / scorecard" | `developer_platform/`, [platform engineering guide](learn/12-platform-engineering.md) |
 | "aggregate build" | `pom.xml`, `scripts/changed-modules.sh` |
 | "air-gapped / disconnected" | `airgap/`, `airgap/maven/settings-airgap.xml` |
 | "Helm deployments / baseline config" | `deploy/helm/platform-service/` |

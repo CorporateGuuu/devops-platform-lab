@@ -24,6 +24,7 @@ The Maven build covers the Java modules. Playwright exercises the portal against
 | [Disaster recovery](docs/learn/10-disaster-recovery.md) | `recovery_lab/`, `compose.dr.yaml`, `scripts/test-gitops.sh` | Checksummed PostgreSQL logical backup and fresh restore, measured recovery objectives, Elasticsearch reconstruction and GitOps Deployment recreation |
 | [Resilience](docs/learn/09-resilience.md) | `search-service/`, `load/search.js`, `scripts/check-resilience.sh` | Three additional tests for Resilience4j retry and circuit breaker behavior, k6 search checks before, during and after a real Compose outage |
 | Persistence | `orchestrator-service/src/main/resources/db/migration/`, `NeedPersistencePostgresTest` | Spring Data JPA on PostgreSQL, schema owned by Flyway migrations (Hibernate only validates), Testcontainers integration test against real Postgres 16, `memory` profile (H2) for local runs, prod credentials from a Kubernetes Secret |
+| [Platform engineering](docs/learn/12-platform-engineering.md) | `developer_platform/` | Self-service service scaffolding, owner metadata, nine-category scorecard, generated verify-only CI and live container smoke |
 | [Site reliability engineering](docs/learn/11-site-reliability.md) | `deploy/helm/platform-service/templates/slo-rule.yaml`, `deploy/observability/slo-rules.test.yaml`, `sre_lab/` | Request availability SLO, observed 30-day error budget, multi-window burn alerts, Grafana panels and a fail-closed read-only release-review signal |
 | Observability | `deploy/helm/platform-service/templates/{servicemonitor,prometheusrule,dashboard}.yaml`, `files/grafana-dashboard.json`, `deploy/observability/` | Micrometer Prometheus endpoint with latency histograms and a business counter, OpenTelemetry tracing (OTLP export, trace IDs in every log line), ServiceMonitor, alert rules for 5xx rate / p95 latency / no targets, unit-tested with `promtool test rules` in CI, Grafana dashboard shipped as a ConfigMap |
 | [Elasticsearch search](docs/learn/05-elasticsearch.md) | `search-service/`, `compose.search.yaml` | Ranked catalog search, exact filters, paginated results, snapshot rebuilds and alias switching. See the [Kinetica migration note](docs/KINETICA-MIGRATION.md). |
@@ -207,6 +208,25 @@ already be available. Exit 0 is a favorable SLO review signal, 1 is hold,
 and 2 is unknown. This does not deploy or authorize a release. See the
 [learning guide](docs/learn/11-site-reliability.md) and
 [incident runbook](docs/SRE-INCIDENT-RUNBOOK.md) for scope, targets and limitations.
+
+## Practice platform engineering
+
+Generate a fresh, isolated service kit with Python 3.12 from the repo root:
+
+```bash
+python -m unittest discover -s developer_platform/tests -v
+mkdir -p developer-out
+python -m developer_platform scaffold --service inquiry-service \
+  --owner platform-team --tag 0123456789ab --output developer-out/inquiry
+python -m developer_platform score developer-out/inquiry
+(cd developer-out/inquiry && bash scripts/verify-service.sh)
+```
+
+The last command additionally requires Java 21, Maven, Helm, OPA, Docker
+and curl. The kit has an owner record, synthetic API, telemetry, dev/prod
+candidate profiles, tests and verify-only CI. A 9/9 static score is not a
+live deployment, SLO measurement or production authorization. The generated
+registry is deliberately invalid. See the [platform engineering guide](docs/learn/12-platform-engineering.md).
 
 ## Learning material
 
