@@ -1,0 +1,7 @@
+---
+# CI uses the official ansible.posix 2.1.0 release commit instead of Galaxy
+# discovery, which can be unavailable. Keep requirements.yml for air-gap mirrors.
+collections:
+  - name: https://github.com/ansible-collections/ansible.posix.git
+    type: git
+    version: e54b8bf68f583f2324861a8cb113d4f1bb20f3de

@@ -24,6 +24,7 @@ The Maven build covers the Java modules. Playwright exercises the portal against
 | [Disaster recovery](docs/learn/10-disaster-recovery.md) | `recovery_lab/`, `compose.dr.yaml`, `scripts/test-gitops.sh` | Checksummed PostgreSQL logical backup and fresh restore, measured recovery objectives, Elasticsearch reconstruction and GitOps Deployment recreation |
 | [Resilience](docs/learn/09-resilience.md) | `search-service/`, `load/search.js`, `scripts/check-resilience.sh` | Three additional tests for Resilience4j retry and circuit breaker behavior, k6 search checks before, during and after a real Compose outage |
 | Persistence | `orchestrator-service/src/main/resources/db/migration/`, `NeedPersistencePostgresTest` | Spring Data JPA on PostgreSQL, schema owned by Flyway migrations (Hibernate only validates), Testcontainers integration test against real Postgres 16, `memory` profile (H2) for local runs, prod credentials from a Kubernetes Secret |
+| [Kubernetes autoscaling and capacity](docs/learn/14-autoscaling-capacity.md) | `capacity_lab/` | Real Metrics Server/HPA scale-out and scale-in, bounded HTTP workload, resource reservations, PDB eviction refusal and recovery checks |
 | [Progressive delivery](docs/learn/13-progressive-delivery.md) | `progressive_lab/` | Two disposable Helm releases, weighted loopback canary, blue-green cutover, fail-closed SRE fixture input, measured recovery and rollback |
 | [Platform engineering](docs/learn/12-platform-engineering.md) | `developer_platform/` | Self-service service scaffolding, owner metadata, nine-category scorecard, generated verify-only CI and live container smoke |
 | [Site reliability engineering](docs/learn/11-site-reliability.md) | `deploy/helm/platform-service/templates/slo-rule.yaml`, `deploy/observability/slo-rules.test.yaml`, `sre_lab/` | Request availability SLO, observed 30-day error budget, multi-window burn alerts, Grafana panels and a fail-closed read-only release-review signal |
@@ -247,6 +248,24 @@ signals using the existing SRE reader. It records the actual request
 counts, errors and p95 latency. This is not an ingress controller, actual
 production promotion or a live 30-day SLO. See the
 [progressive delivery guide](docs/learn/13-progressive-delivery.md).
+
+## Practice Kubernetes autoscaling and capacity
+
+With Python 3.12, JDK 21, Maven, Docker, kind, kubectl, Helm and curl:
+
+```bash
+python -m unittest discover -s capacity_lab/tests -v
+mvn -B -ntp -pl catalog-service -am package
+mkdir -p capacity-evidence
+python -m capacity_lab --output capacity-evidence/rehearsal-01
+```
+
+The exercise installs Metrics Server and two-to-four replica CPU HPA into
+a fresh private kind cluster. It generates bounded in-cluster catalog GET
+load, checks real scale-out, scale-in, a PDB-denied eviction and recovery,
+and records reservation arithmetic and measured observations. It does not
+touch a shared cluster, scale nodes or calculate actual cloud costs. See
+the [capacity guide](docs/learn/14-autoscaling-capacity.md) for limitations.
 
 ## Learning material
 

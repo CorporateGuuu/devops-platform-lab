@@ -251,9 +251,10 @@ jobs:
       - name: Ansible syntax check and lint
         working-directory: infra/ansible
         run: |
-          ansible-galaxy collection install -r requirements.yml
+          ansible-galaxy collection install -r requirements-ci.yml
+          ansible-galaxy collection list ansible.posix --format json | jq -e 'any(.[]; .["ansible.posix"].version == "2.1.0")'
           ansible-playbook -i inventories/lab/hosts.ini site.yml --syntax-check
-          ansible-lint site.yml
+          ansible-lint --offline site.yml
       - name: Air-gap tooling tests
         run: pytest -q airgap/tests
       - name: SLO release-review CLI and dashboard tests
@@ -331,4 +332,37 @@ jobs:
         with:
           name: progressive-delivery-report
           path: progressive-evidence/ci/report.json
+          if-no-files-found: warn
+
+  capacity-management:
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Test capacity arithmetic and fail-closed metrics gates
+        run: python -m unittest discover -s capacity_lab/tests -v
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.16.3
+      - name: Build catalog artifact
+        run: mvn -B -ntp -pl catalog-service -am package
+      - name: Exercise real CPU HPA, PDB and bounded HTTP load in disposable kind
+        run: |
+          mkdir -p capacity-evidence
+          python -m capacity_lab --output capacity-evidence/ci
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capacity-management-report
+          path: capacity-evidence/ci/report.json
           if-no-files-found: warn
