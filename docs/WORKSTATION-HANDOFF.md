@@ -1,10 +1,10 @@
 # DevOps Platform Lab workstation handoff
 
-The **devops-platform-lab** workstation uses [CorporateGuuu/devops-platform-lab](https://github.com/CorporateGuuu/devops-platform-lab). All twelve milestones are on `main`. Milestone 12 merged at `a1c1d68cc6e24492b91a2f5a787ddbf3f3e94a11` (PR #12) after all seven pre-merge jobs passed; all seven post-merge jobs also passed. Milestone 13 — Progressive Delivery is the owner-approved next workstream. Check current main and any open PR before continuing.
+The **devops-platform-lab** workstation uses [CorporateGuuu/devops-platform-lab](https://github.com/CorporateGuuu/devops-platform-lab). All thirteen milestones are on `main`. Milestone 13 merged at `ebb62473b5f3f57eb9db366f9ff34aff5f43da7b` (PR #13) after all eight pre-merge jobs passed. Seven post-merge jobs passed; Ansible Galaxy remained unavailable (HTTP 503) on the targeted retries. Do not describe the merge run as fully green. Milestone 14 — Kubernetes Autoscaling and Capacity Management is the owner-approved next workstream. Check current main and any open PR before continuing.
 
 ## Paste into a new thread
 
-> Resume the devops-platform-lab practice lab. Read docs/WORKSTATION-HANDOFF.md, check the current branch, GitHub PRs and CI, then summarize what has changed since a1c1d68. All twelve milestones were merged; Milestone 12 passed 7/7 post-merge CI. Resume the owner-approved Milestone 13 Progressive Delivery work if open. Leave merging to Fitzgerald's explicit approval.
+> Resume the devops-platform-lab practice lab. Read docs/WORKSTATION-HANDOFF.md, check the current branch, GitHub PRs and CI, then summarize what has changed since ebb6247. All thirteen milestones were merged. Check the Milestone 13 post-merge run and Ansible Galaxy retry; resume Milestone 14 Kubernetes Autoscaling and Capacity Management if open. Leave merging to Fitzgerald's explicit approval.
 
 ## Resume work
 Before a milestone, read README.md, docs/ (including the learning guides), any AGENTS.md and recent Git history. Check git status and fetch origin main. Preserve local edits. For a new milestone, branch from current origin/main. Check merged PRs and open branches first because this snapshot can age. Use the existing isolated checkout. Do not create a worktree unless requested. Wait for Fitzgerald to choose the next task.
@@ -26,6 +26,8 @@ Before a milestone, read README.md, docs/ (including the learning guides), any A
 
 12. Platform engineering: self-service golden-path scaffold, ownership metadata, nine-category scorecard, generated verification workflow and actual live service verification (PR #12, merge a1c1d68).
 
+13. Progressive delivery: live canary and blue-green routes against two disposable Helm releases in kind, fail-closed SRE fixture input, candidate loss and verified stable rollback (PR #13, merge ebb6247).
+
 Start future tasks from current `main`. The original milestone branches were independent. See the [learning guides](learn/), [platform overview](THE-FULL-PICTURE.md), [exercises](LAB-EXERCISES.md) and [interview playbook](INTERVIEW-PLAYBOOK.md).
 
 ## Operational limits
@@ -38,6 +40,8 @@ Start future tasks from current `main`. The original milestone branches were ind
 - The SRE release-review reader is read-only; a favorable result is not an authorization to deploy. The metric covers instrumented API requests only. Missing traffic is unknown, not perfect availability; this is not an SLA.
 
 - Golden-path service kits contain synthetic data only and an intentionally non-routable registry. Static scorecard success is not production readiness, and the generated CI is verify-only; it never publishes or deploys.
+
+- The progressive delivery exercise uses a bounded loopback gateway and two Helm releases of the same catalog image. Synthetic SRE inputs test hold/unknown and rollback; there is no production ingress, rollout controller, live SLO or real release authorization.
 
 ## Milestone conventions
 Use working implementations with meaningful tests and CI. No stubs, TODOs or unsupported claims. Run mvn -B -ntp verify. Testcontainers suites should skip cleanly without Docker and run in GitHub Actions. Keep skipped and passed results distinct. Run relevant additional checks, including python -m pytest -q airgap/tests deploy/argocd/tests platform_lab/tests with Helm available.
@@ -69,6 +73,7 @@ python -m pytest -q airgap/tests deploy/argocd/tests platform_lab/tests
 python -m unittest discover -s recovery_lab/tests -v
 python -m unittest discover -s sre_lab/tests -v
 python -m unittest discover -s developer_platform/tests -v
+python -m unittest discover -s progressive_lab/tests -v
 scripts/check-alert-rules.sh
 scripts/check-policy.sh
 scripts/sign-build.sh
@@ -104,6 +109,23 @@ The retry [GitOps job 160342985756](https://github.com/CorporateGuuu/devops-plat
 The Helm job checked 16 SLO rules with eight synthetic scenarios, and the Ansible/air-gap job passed ten SRE reader/dashboard tests. See [the SRE guide](learn/11-site-reliability.md) and [incident runbook](SRE-INCIDENT-RUNBOOK.md).
 
 The original workstation checkout was unavailable. Work was performed through the authenticated CorporateGuuu GitHub connector. Maven, Helm, OPA and Docker evidence is from GitHub Actions rather than this session's scratch directory.
+
+## Milestone 13 verification at ebb6247
+
+[PR #13](https://github.com/CorporateGuuu/devops-platform-lab/pull/13) merged with Fitzgerald's approval after [pre-merge CI 51874643149](https://github.com/CorporateGuuu/devops-platform-lab/actions/runs/51874643149) passed all eight jobs. The main handoff-only GitOps timeout on run 51874596408 was resolved by a successful failed-job retry (7/7) before merging.
+
+[Post-merge run 52163105320](https://github.com/CorporateGuuu/devops-platform-lab/actions/runs/52163105320): Maven, Helm, Terraform, GitOps, disaster recovery, platform engineering and progressive delivery passed. The Ansible/air-gap job failed resolving the Ansible Galaxy API at collection installation (HTTP 503) on the first attempt and first targeted retry. A second targeted retry was requested; no checks were bypassed and no Ansible changes were made. Seven post-merge jobs passed; Ansible Galaxy remained unavailable (HTTP 503) on the targeted retries. Do not describe the merge run as fully green.
+
+The live progressive-delivery job passed 14 regression tests and six scenarios: healthy canary and healthy blue-green promoted to 100% green; budget hold, missing telemetry and both candidate-loss scenarios rolled back to 0% green and verified the stable service. The disposable cluster and image were removed. No production deployment or changes to real routing occurred. See the [progressive delivery guide](learn/13-progressive-delivery.md).
+
+```bash
+python -m unittest discover -s progressive_lab/tests -v
+mvn -B -ntp -pl catalog-service -am package
+mkdir -p progressive-evidence
+python -m progressive_lab --output progressive-evidence/rehearsal-01
+```
+
+The original workstation and local Docker/Maven/Helm/kind are not available here. Live integration evidence is from GitHub Actions rather than the scratch staging directory.
 
 ## Milestone 12 verification at a1c1d68
 
