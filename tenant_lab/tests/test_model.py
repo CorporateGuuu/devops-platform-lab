@@ -64,6 +64,8 @@ class ModelTest(unittest.TestCase):
             return fixtures[key]["spec"]["containers"][0]
         self.assertNotIn("resources", container("defaults"))
         self.assertTrue(container("podSecurity")["securityContext"]["privileged"])
+        self.assertTrue(container("podSecurity")["securityContext"]["allowPrivilegeEscalation"])
+        self.assertFalse(container("quota")["securityContext"]["allowPrivilegeEscalation"])
         self.assertNotIn("privileged", container("quota")["securityContext"])
         self.assertEqual(container("quota")["resources"]["requests"]["cpu"], "650m")
         self.assertEqual(container("limit")["resources"]["limits"]["cpu"], "1500m")

@@ -110,7 +110,11 @@ def admission_fixtures(ns, image):
     normal = pod(ns, image, "would-use-defaults", driver=False)
     normal["spec"]["containers"][0].pop("resources")
     privileged = pod(ns, image, "would-be-privileged", driver=False)
-    privileged["spec"]["containers"][0]["securityContext"]["privileged"] = True
+    # Use a structurally valid privileged fixture, so Pod Security Admission
+    # (rather than ordinary API validation) has to reject the dry-run.
+    privileged["spec"]["containers"][0]["securityContext"].update({
+        "privileged": True, "allowPrivilegeEscalation": True,
+    })
     over_quota = pod(ns, image, "would-exceed-quota", driver=False)
     over_quota["spec"]["containers"][0]["resources"] = {
         "requests": {"cpu": "650m", "memory": "64Mi"}, "limits": {"cpu": "650m", "memory": "256Mi"},
