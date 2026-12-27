@@ -275,6 +275,20 @@ baseline and support. A human still owns promotion decisions. This lab makes
 no registry push or cluster mutation, and does not stand up a catalog server.
 See [the golden-path exercise](learn/12-platform-engineering.md).
 
+## Progressive delivery: control the exposure of a change
+
+Canaries limit a candidate's exposure while observing its actual behavior;
+blue-green keeps two complete slots and switches traffic after a preview.
+The lab creates two independent Helm releases in an isolated kind cluster.
+A deterministic loopback gateway moves from 10% to 25% to 100% green, or
+switches after a direct green preview. It checks request counts, response
+validity and latency and uses the existing SRE reader with a marked
+synthetic signal. A candidate outage sends all new traffic back to blue
+and verifies the stable response. A real program uses a durable rollout
+controller integrated with Git desired state, approved image identities,
+live per-version telemetry and a reviewed rollback strategy. See
+[the progressive delivery guide](learn/13-progressive-delivery.md).
+
 ## 8. How the work is planned (SAFe, PI planning, VersionOne)
 
 - **Sprint:** a fixed block of work (on the program described, 3 weeks).
@@ -302,6 +316,7 @@ If you can draw section 2 for *their* system on a whiteboard by day 30, you're a
 
 | You hear… | Look at… |
 |---|---|
+| "progressive delivery / canary / blue-green" | `progressive_lab/`, [delivery guide](learn/13-progressive-delivery.md) |
 | "developer platform / golden path / scorecard" | `developer_platform/`, [platform engineering guide](learn/12-platform-engineering.md) |
 | "aggregate build" | `pom.xml`, `scripts/changed-modules.sh` |
 | "air-gapped / disconnected" | `airgap/`, `airgap/maven/settings-airgap.xml` |

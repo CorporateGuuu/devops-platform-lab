@@ -135,3 +135,21 @@ See [site reliability engineering](learn/11-site-reliability.md).
 > approved release path, real identity, registry, infrastructure and monitoring.
 
 See [platform engineering](learn/12-platform-engineering.md).
+
+
+### "How do you reduce risk when releasing a new service version?"
+
+> I use canary when I want to limit exposure and gradually gather evidence,
+> or blue-green when capacity supports two slots and a reviewed cutover.
+> In my practice lab I installed two releases of a catalog service in
+> isolated kind, used a loopback weighted gateway for 10%, 25%, 100% traffic,
+> and checked actual API responses, attribution, error counts and latency.
+> The blue-green path previews green before switching all traffic. I wired
+> the existing SRE reader to synthetic hold and missing-signal cases and
+> simulated candidate loss. Rollback returned traffic to blue and verified
+> recovery instead of assuming the switch worked. In a real program I'd
+> require separate approved image revisions, a durable rollout controller,
+> version-specific production metrics, reviewed database compatibility and
+> Git-reconciled rollback. The lab does not prove production readiness.
+
+See [progressive delivery](learn/13-progressive-delivery.md).

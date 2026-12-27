@@ -299,3 +299,36 @@ jobs:
           name: platform-onboarding-scorecard
           path: ${{ runner.temp }}/platform-scorecard.json
           if-no-files-found: warn
+
+  progressive-delivery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Test weighted routing and fail-closed release gates
+        run: python -m unittest discover -s progressive_lab/tests -v
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.16.3
+      - name: Build catalog artifact
+        run: mvn -B -ntp -pl catalog-service -am package
+      - name: Rehearse both strategies and rollback in disposable kind
+        run: |
+          mkdir -p progressive-evidence
+          python -m progressive_lab --output progressive-evidence/ci
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: progressive-delivery-report
+          path: progressive-evidence/ci/report.json
+          if-no-files-found: warn
