@@ -251,9 +251,10 @@ jobs:
       - name: Ansible syntax check and lint
         working-directory: infra/ansible
         run: |
-          ansible-galaxy collection install -r requirements.yml
+          ansible-galaxy collection install -r requirements-ci.yml
+          ansible-galaxy collection list ansible.posix --format json | jq -e 'any(.[]; .["ansible.posix"].version == "2.1.0")'
           ansible-playbook -i inventories/lab/hosts.ini site.yml --syntax-check
-          ansible-lint site.yml
+          ansible-lint --offline site.yml
       - name: Air-gap tooling tests
         run: pytest -q airgap/tests
       - name: SLO release-review CLI and dashboard tests
