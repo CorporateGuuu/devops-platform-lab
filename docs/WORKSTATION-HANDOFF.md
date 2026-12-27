@@ -1,10 +1,10 @@
 # DevOps Platform Lab workstation handoff
 
-The **devops-platform-lab** workstation uses [CorporateGuuu/devops-platform-lab](https://github.com/CorporateGuuu/devops-platform-lab). All thirteen milestones are on `main`. Milestone 13 merged at `ebb62473b5f3f57eb9db366f9ff34aff5f43da7b` (PR #13) after all eight pre-merge jobs passed. Seven post-merge jobs passed; Ansible Galaxy remained unavailable (HTTP 503) on the targeted retries. Do not describe the merge run as fully green. Milestone 14 — Kubernetes Autoscaling and Capacity Management is the owner-approved next workstream. Check current main and any open PR before continuing.
+The **devops-platform-lab** workstation uses [CorporateGuuu/devops-platform-lab](https://github.com/CorporateGuuu/devops-platform-lab). All fourteen milestones are on `main`. Milestone 14 merged at `472ee807790f38b3cb3c882505ccd42cb8d0c820` (PR #14) after all nine pre-merge jobs passed; all nine jobs also passed on the exact merge commit. Milestone 15 — Kubernetes Multi-Tenancy and Runtime Security is the owner-approved next workstream. Check current main and any open PR before continuing.
 
 ## Paste into a new thread
 
-> Resume the devops-platform-lab practice lab. Read docs/WORKSTATION-HANDOFF.md, check the current branch, GitHub PRs and CI, then summarize what has changed since ebb6247. All thirteen milestones were merged. Check the Milestone 13 post-merge run and Ansible Galaxy retry; resume Milestone 14 Kubernetes Autoscaling and Capacity Management if open. Leave merging to Fitzgerald's explicit approval.
+> Resume the devops-platform-lab practice lab. Read docs/WORKSTATION-HANDOFF.md, check the current branch, GitHub PRs and CI, then summarize what has changed since 472ee80. All fourteen milestones were merged and the Milestone 14 merge run passed all nine jobs. Resume Milestone 15 Kubernetes Multi-Tenancy and Runtime Security if open. Leave merging to Fitzgerald's explicit approval.
 
 ## Resume work
 Before a milestone, read README.md, docs/ (including the learning guides), any AGENTS.md and recent Git history. Check git status and fetch origin main. Preserve local edits. For a new milestone, branch from current origin/main. Check merged PRs and open branches first because this snapshot can age. Use the existing isolated checkout. Do not create a worktree unless requested. Wait for Fitzgerald to choose the next task.
@@ -28,6 +28,8 @@ Before a milestone, read README.md, docs/ (including the learning guides), any A
 
 13. Progressive delivery: live canary and blue-green routes against two disposable Helm releases in kind, fail-closed SRE fixture input, candidate loss and verified stable rollback (PR #13, merge ebb6247).
 
+14. Kubernetes autoscaling and capacity management: real Metrics Server, CPU HPA scaling between two and four replicas, resource reservations, disruption-budget eviction denial, bounded load and recovery (PR #14, merge 472ee80).
+
 Start future tasks from current `main`. The original milestone branches were independent. See the [learning guides](learn/), [platform overview](THE-FULL-PICTURE.md), [exercises](LAB-EXERCISES.md) and [interview playbook](INTERVIEW-PLAYBOOK.md).
 
 ## Operational limits
@@ -42,6 +44,8 @@ Start future tasks from current `main`. The original milestone branches were ind
 - Golden-path service kits contain synthetic data only and an intentionally non-routable registry. Static scorecard success is not production readiness, and the generated CI is verify-only; it never publishes or deploys.
 
 - The progressive delivery exercise uses a bounded loopback gateway and two Helm releases of the same catalog image. Synthetic SRE inputs test hold/unknown and rollback; there is no production ingress, rollout controller, live SLO or real release authorization.
+
+- The capacity exercise uses synthetic HTTP load, a disposable kind cluster, and lab-only Metrics Server kubelet TLS relaxation. It verifies pod scaling, not node scaling, production capacity or actual cloud spend.
 
 ## Milestone conventions
 Use working implementations with meaningful tests and CI. No stubs, TODOs or unsupported claims. Run mvn -B -ntp verify. Testcontainers suites should skip cleanly without Docker and run in GitHub Actions. Keep skipped and passed results distinct. Run relevant additional checks, including python -m pytest -q airgap/tests deploy/argocd/tests platform_lab/tests with Helm available.
@@ -74,6 +78,7 @@ python -m unittest discover -s recovery_lab/tests -v
 python -m unittest discover -s sre_lab/tests -v
 python -m unittest discover -s developer_platform/tests -v
 python -m unittest discover -s progressive_lab/tests -v
+python -m unittest discover -s capacity_lab/tests -v
 scripts/check-alert-rules.sh
 scripts/check-policy.sh
 scripts/sign-build.sh
@@ -97,6 +102,21 @@ After testing, remove only the disposable stack you started.
 docker compose down -v
 unset COMPOSE_FILE
 ```
+
+## Milestone 14 verification at 472ee80
+
+[PR #14](https://github.com/CorporateGuuu/devops-platform-lab/pull/14) merged with Fitzgerald's explicit approval after [pre-merge CI 52166422885](https://github.com/CorporateGuuu/devops-platform-lab/actions/runs/52166422885) passed all nine jobs at head f19c8ca. Earlier run 52163924526 passed capacity but encountered GitOps readiness timeout and Galaxy HTTP 503. GitOps passed on retry; the Ansible job passed after using the official ansible.posix 2.1.0 release commit, verifying the installed version and running lint offline. Air-gap requirements were unchanged; no checks were bypassed.
+
+[Post-merge CI 52167272165](https://github.com/CorporateGuuu/devops-platform-lab/actions/runs/52167272165) passed all nine jobs on the exact merge commit. The capacity job passed 15 tests, real CPU HPA scale-out and scale-in, a PDB-denied voluntary eviction, 90,557 successful HTTP load requests and 3,414 successful recovery requests, both with zero errors. It deleted the disposable cluster. Capacity report artifact: 17999720686.
+
+```bash
+python -m unittest discover -s capacity_lab/tests -v
+mvn -B -ntp -pl catalog-service -am package
+mkdir -p capacity-evidence
+python -m capacity_lab --output capacity-evidence/rehearsal-01
+```
+
+See [the capacity guide](learn/14-autoscaling-capacity.md). The original workstation checkout and local Maven, Helm, Docker and kind were not available in this session, so live evidence came from GitHub Actions. No production infrastructure was changed.
 
 ## Milestone 11 verification at 7658eab
 
