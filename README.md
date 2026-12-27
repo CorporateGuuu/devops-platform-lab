@@ -1,5 +1,7 @@
 # DevOps Platform Lab
 
+[![CI](https://github.com/CorporateGuuu/devops-platform-lab/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/CorporateGuuu/devops-platform-lab/actions/workflows/ci.yml) · [Contributing](CONTRIBUTING.md)
+
 A working, end-to-end platform for Java microservices: aggregate Maven build, container images, Helm deployments to Kubernetes (EKS), infrastructure as code with Terraform and Ansible, a security-gated CI/CD pipeline, and tooling to move build dependencies onto a **disconnected (air-gapped) network**.
 
 The application is small on purpose. The point is everything around it: how code gets built, scanned, packaged, provisioned for, deployed and promoted.
@@ -266,6 +268,23 @@ load, checks real scale-out, scale-in, a PDB-denied eviction and recovery,
 and records reservation arithmetic and measured observations. It does not
 touch a shared cluster, scale nodes or calculate actual cloud costs. See
 the [capacity guide](docs/learn/14-autoscaling-capacity.md) for limitations.
+
+## Practice Kubernetes multi-tenancy and runtime security
+
+With Python 3.12, JDK 21, Maven, Docker, kind, kubectl and Helm:
+
+```bash
+python -m unittest discover -s tenant_lab/tests -v
+mvn -B -ntp -pl catalog-service -am package
+mkdir -p tenant-evidence
+python -m tenant_lab --output tenant-evidence/rehearsal-01
+```
+
+The rehearsal uses two synthetic tenant namespaces, real network-policy
+enforcement, restricted service-account permissions, tokenless workloads,
+quota/LimitRange and Restricted Pod Security admission. Only a randomly
+named disposable kind cluster is touched. See the
+[tenancy security guide](docs/learn/15-kubernetes-tenancy-security.md).
 
 ## Learning material
 

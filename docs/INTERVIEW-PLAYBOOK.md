@@ -169,3 +169,17 @@ See [progressive delivery](learn/13-progressive-delivery.md).
 > bypass disruption protection or treat missing metrics as healthy.
 
 See [Kubernetes capacity management](learn/14-autoscaling-capacity.md).
+
+
+### "How do you isolate workloads on a shared Kubernetes cluster?"
+
+> Namespaces are organizational units, not security boundaries by themselves.
+> I combine NetworkPolicy with CNI enforcement, namespaced least-privilege
+> RBAC and tokenless workloads, asymmetric quota/LimitRange enforcement,
+> and Restricted Pod Security Admission. My lab uses real positive HTTP
+> controls before asserting cross-tenant denial, actual impersonated API
+> authorization and server-side dry-run admission refusals. I distinguish
+> control-plane access, data-plane traffic and resource reservation.
+> Untrusted tenants may require separate clusters and a fuller threat model.
+
+See [Kubernetes multi-tenancy and runtime security](learn/15-kubernetes-tenancy-security.md).
