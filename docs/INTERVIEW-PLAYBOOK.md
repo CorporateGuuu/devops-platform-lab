@@ -153,3 +153,19 @@ See [platform engineering](learn/12-platform-engineering.md).
 > Git-reconciled rollback. The lab does not prove production readiness.
 
 See [progressive delivery](learn/13-progressive-delivery.md).
+
+
+### "How do you scale Kubernetes workloads without wasting capacity?"
+
+> I set realistic resource requests and limits first because CPU HPA
+> utilization is measured relative to requests. In the lab I used real
+> Metrics Server and an HPA with a bounded replica range, load Job and
+> scale-down stabilization window, observed scale-out and idle recovery
+> and tested the PDB using an actual denied voluntary eviction. I compared
+> reserved resources at minimum and maximum, but do not claim actual cloud
+> savings from a kind drill. In a real program I'd tune using SLOs, review
+> throttling and OOM risk, measure node capacity, quotas and cluster
+> autoscaling and estimate cost with actual provider rates. I would not
+> bypass disruption protection or treat missing metrics as healthy.
+
+See [Kubernetes capacity management](learn/14-autoscaling-capacity.md).

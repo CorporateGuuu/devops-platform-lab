@@ -387,3 +387,32 @@ next test. The cluster and forwards are removed on exit. Inspect the JSON
 report for six expected outcomes and any cleanup errors. These are synthetic
 traffic and mocked Prometheus inputs, not a production release. See
 [Milestone 13](learn/13-progressive-delivery.md).
+
+
+## Autoscaling drill. Grow under load, recover when idle
+
+Requires Python 3.12, JDK 21, Maven, Docker, kind, kubectl, Helm and curl.
+Use a fresh output path and enough resources for four Java pods.
+
+```bash
+python -m unittest discover -s capacity_lab/tests -v
+mvn -B -ntp -pl catalog-service -am package
+mkdir -p capacity-evidence
+python -m capacity_lab --output capacity-evidence/rehearsal-01
+cat capacity-evidence/rehearsal-01/report.json
+```
+
+**Break it:** the local tests prove unavailable CPU metrics and a stale PDB
+cannot satisfy a scale or recovery gate. The live drill attempts a real
+voluntary eviction at the two-pod minimum; it must be refused by the
+disruption budget. Do not change a real HPA or disable Metrics Server
+on a shared cluster.
+
+**Find it:** inspect the observation series, the HPA current/desired/ready
+replicas, CPU percentage, PDB status and the load Job counts. The request
+plan grows from 200m CPU and 512Mi memory at two pods to 400m and 1024Mi at four.
+
+**Fix it:** let the bounded load stop and the HPA settle back down at two
+ready replicas. Inspect the second short HTTP probe and cleanup results.
+The lab-specific metrics-server TLS setting is not suitable for production.
+See [Milestone 14](learn/14-autoscaling-capacity.md).

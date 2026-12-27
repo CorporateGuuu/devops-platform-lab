@@ -289,6 +289,18 @@ controller integrated with Git desired state, approved image identities,
 live per-version telemetry and a reviewed rollback strategy. See
 [the progressive delivery guide](learn/13-progressive-delivery.md).
 
+## Autoscaling and capacity: rightsize the service as demand changes
+
+The HPA compares measured CPU utilization to the resource request and
+scales a Deployment within declared replica bounds. In the lab real Metrics
+Server feeds the Kubernetes controller, a bounded in-cluster HTTP workload
+creates demand, and we verify ready replicas increase and return to the
+minimum. We also submit a real Eviction API request that the PDB must refuse
+at the minimum. The resource plan records CPU/memory reservations, not an
+invoice or a capacity guarantee. A larger program adds realistic SLO/load
+benchmarks, quotas, node autoscaling, cloud pricing and change approvals.
+See [the capacity guide](learn/14-autoscaling-capacity.md).
+
 ## 8. How the work is planned (SAFe, PI planning, VersionOne)
 
 - **Sprint:** a fixed block of work (on the program described, 3 weeks).
@@ -316,6 +328,7 @@ If you can draw section 2 for *their* system on a whiteboard by day 30, you're a
 
 | You hear… | Look at… |
 |---|---|
+| "HPA / resources / capacity / PDB" | `capacity_lab/`, [capacity guide](learn/14-autoscaling-capacity.md) |
 | "progressive delivery / canary / blue-green" | `progressive_lab/`, [delivery guide](learn/13-progressive-delivery.md) |
 | "developer platform / golden path / scorecard" | `developer_platform/`, [platform engineering guide](learn/12-platform-engineering.md) |
 | "aggregate build" | `pom.xml`, `scripts/changed-modules.sh` |
