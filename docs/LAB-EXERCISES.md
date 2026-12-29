@@ -439,3 +439,26 @@ RBAC responses, quota/LimitRange defaults and security admission reasons.
 must allow only the intended local path. The lab requires three stable
 matrices with two successes and two timeouts and verifies tokenless pods.
 Never weaken policy on a shared cluster. See [Milestone 15](learn/15-kubernetes-tenancy-security.md).
+
+
+## Supply-chain drill. Trace the signed artifact, not a mutable tag
+
+```bash
+python -m unittest discover -s supply_chain_lab/tests -v
+mvn -B -ntp -pl catalog-service -am package
+mkdir -p supply-evidence
+python -m supply_chain_lab --output supply-evidence/rehearsal-01
+cat supply-evidence/rehearsal-01/report.json
+```
+
+**Break it:** the rehearsal changes the sandbox candidate tag to an
+unsigned base image, compares an incorrect source revision, and changes
+the SBOM bytes. The live verifier must reject each case; never do this to
+a real release tag.
+
+**Find it:** read the signed subject digest, provenance and package
+inventory, and compare the negative checks.
+
+**Fix it:** verify the original independently expected digest and signer;
+render the same digest in Helm and require real HTTP readiness. See
+[Milestone 16](learn/16-software-supply-chain-security.md).

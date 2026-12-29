@@ -286,6 +286,22 @@ quota/LimitRange and Restricted Pod Security admission. Only a randomly
 named disposable kind cluster is touched. See the
 [tenancy security guide](docs/learn/15-kubernetes-tenancy-security.md).
 
+## Practice software supply chain security
+
+With Python 3.12, JDK 21, Maven, Docker, Helm, Cosign 2.5.3 and Syft 1.31.0:
+
+```bash
+python -m unittest discover -s supply_chain_lab/tests -v
+mvn -B -ntp -pl catalog-service -am package
+mkdir -p supply-evidence
+python -m supply_chain_lab --output supply-evidence/rehearsal-01
+```
+
+The disposable loopback registry exercise signs an actual OCI image and
+SLSA v1 predicate, checks the container SBOM hash and image digest,
+rejects altered release evidence and verifies the pinned Helm render
+and live container readiness. See the [supply-chain guide](docs/learn/16-software-supply-chain-security.md).
+
 ## Learning material
 
 [Resume the workstation](docs/WORKSTATION-HANDOFF.md) for the fifteen completed milestones, verification results and commands to restart the lab.
