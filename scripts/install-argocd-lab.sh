@@ -44,10 +44,12 @@ if not images:
     raise SystemExit("Argo CD release contains no workload images")
 print("\n".join(sorted(images)))
 PY
+platform=$(kubectl get nodes -o jsonpath='{.items[0].status.nodeInfo.operatingSystem}/{.items[0].status.nodeInfo.architecture}')
+[[ "$platform" == linux/* ]]
 while IFS= read -r image; do
   echo "Preloading release image: $image"
   for attempt in {1..3}; do
-    if docker pull "$image"; then
+    if docker pull --platform "$platform" "$image"; then
       break
     fi
     if (( attempt == 3 )); then
@@ -56,7 +58,11 @@ while IFS= read -r image; do
     fi
     sleep 5
   done
-  kind load docker-image --name gitops-lab "$image"
+  # Docker containerd image stores can export a partial multi-platform index.
+  # Use the node platform only, per kind\x27s documented archive workaround.
+  docker image save --platform "$platform" --output "$work/image.tar" "$image"
+  kind load image-archive --name gitops-lab "$work/image.tar"
+  rm -f "$work/image.tar"
 done <"$work/images.txt"
 
 for ns in argocd gitops-dev gitops-prod; do
