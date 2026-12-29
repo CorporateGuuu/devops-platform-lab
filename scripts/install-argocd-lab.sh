@@ -24,6 +24,41 @@ cc3cd2c8fbf4b6d81db4fa70e9f8ad020099b6aad7e3aad23a0ccb79a4afe4f5  prometheusrule
 SUMS
 )
 
+# Pull the exact image references in the checksum-verified release on the
+# host, then load them into the disposable kind node before any workloads
+# start. This avoids repeated registry pulls from inside the kind node.
+# No alternate images or release versions are substituted.
+python - "$work/core.yaml" >"$work/images.txt" <<'PY'
+import sys
+import yaml
+
+images = set()
+with open(sys.argv[1]) as stream:
+    for obj in yaml.safe_load_all(stream):
+        if not isinstance(obj, dict) or obj.get("kind") not in {"Deployment", "StatefulSet", "DaemonSet"}:
+            continue
+        spec = obj["spec"]["template"]["spec"]
+        for container in spec.get("initContainers", []) + spec.get("containers", []):
+            images.add(container["image"])
+if not images:
+    raise SystemExit("Argo CD release contains no workload images")
+print("\n".join(sorted(images)))
+PY
+while IFS= read -r image; do
+  echo "Preloading release image: $image"
+  for attempt in {1..3}; do
+    if docker pull "$image"; then
+      break
+    fi
+    if (( attempt == 3 )); then
+      echo "Unable to pull release image: $image" >&2
+      exit 1
+    fi
+    sleep 5
+  done
+  kind load docker-image --name gitops-lab "$image"
+done <"$work/images.txt"
+
 for ns in argocd gitops-dev gitops-prod; do
   kubectl create namespace "$ns" --dry-run=client -o yaml | kubectl apply -f -
 done
@@ -45,5 +80,11 @@ for attempt in {1..10}; do
 done
 kubectl apply -f deploy/argocd/project.yaml
 for workload in deployment/argocd-redis deployment/argocd-repo-server statefulset/argocd-application-controller; do
-  kubectl rollout status -n argocd "$workload" --timeout=240s
+  if ! kubectl rollout status -n argocd "$workload" --timeout=240s; then
+    echo "Argo CD readiness diagnostics for $workload" >&2
+    kubectl -n argocd get pods -o wide || true
+    kubectl -n argocd describe pods || true
+    kubectl -n argocd get events --sort-by=.lastTimestamp || true
+    exit 1
+  fi
 done
