@@ -1,10 +1,10 @@
 # DevOps Platform Lab workstation handoff
 
-The **devops-platform-lab** workstation uses [CorporateGuuu/devops-platform-lab](https://github.com/CorporateGuuu/devops-platform-lab). All fourteen milestones are on `main`. Milestone 14 merged at `472ee807790f38b3cb3c882505ccd42cb8d0c820` (PR #14) after all nine pre-merge jobs passed; all nine jobs also passed on the exact merge commit. Milestone 15 — Kubernetes Multi-Tenancy and Runtime Security is the owner-approved next workstream. Check current main and any open PR before continuing.
+The **devops-platform-lab** workstation uses [CorporateGuuu/devops-platform-lab](https://github.com/CorporateGuuu/devops-platform-lab). All fifteen milestones are on `main`. Milestone 15 merged at `ff79d8cde42f15965d0328acd20891739248fac0` (PR #15) after all ten pre-merge jobs passed; all ten jobs also passed on the exact merge commit. Milestone 16 — Software Supply Chain Security is the owner-approved next workstream. Check current main and any open PR before continuing.
 
 ## Paste into a new thread
 
-> Resume the devops-platform-lab practice lab. Read docs/WORKSTATION-HANDOFF.md, check the current branch, GitHub PRs and CI, then summarize what has changed since 472ee80. All fourteen milestones were merged and the Milestone 14 merge run passed all nine jobs. Resume Milestone 15 Kubernetes Multi-Tenancy and Runtime Security if open. Leave merging to Fitzgerald's explicit approval.
+> Resume the devops-platform-lab practice lab. Read docs/WORKSTATION-HANDOFF.md, check the current branch, GitHub PRs and CI, then summarize what has changed since ff79d8c. All fifteen milestones were merged and the Milestone 15 merge run passed all ten jobs. Resume Milestone 16 Software Supply Chain Security if open. Leave merging to Fitzgerald's explicit approval.
 
 ## Resume work
 Before a milestone, read README.md, docs/ (including the learning guides), any AGENTS.md and recent Git history. Check git status and fetch origin main. Preserve local edits. For a new milestone, branch from current origin/main. Check merged PRs and open branches first because this snapshot can age. Use the existing isolated checkout. Do not create a worktree unless requested. Wait for Fitzgerald to choose the next task.
@@ -30,6 +30,8 @@ Before a milestone, read README.md, docs/ (including the learning guides), any A
 
 14. Kubernetes autoscaling and capacity management: real Metrics Server, CPU HPA scaling between two and four replicas, resource reservations, disruption-budget eviction denial, bounded load and recovery (PR #14, merge 472ee80).
 
+15. Kubernetes multi-tenancy and runtime security: real policy-enforced tenant network matrices, narrowly scoped RBAC, tokenless workloads, quota and LimitRange admission, Restricted Pod Security Admission and cleanup (PR #15, merge ff79d8c).
+
 Start future tasks from current `main`. The original milestone branches were independent. See the [learning guides](learn/), [platform overview](THE-FULL-PICTURE.md), [exercises](LAB-EXERCISES.md) and [interview playbook](INTERVIEW-PLAYBOOK.md).
 
 ## Operational limits
@@ -46,6 +48,8 @@ Start future tasks from current `main`. The original milestone branches were ind
 - The progressive delivery exercise uses a bounded loopback gateway and two Helm releases of the same catalog image. Synthetic SRE inputs test hold/unknown and rollback; there is no production ingress, rollout controller, live SLO or real release authorization.
 
 - The capacity exercise uses synthetic HTTP load, a disposable kind cluster, and lab-only Metrics Server kubelet TLS relaxation. It verifies pod scaling, not node scaling, production capacity or actual cloud spend.
+
+- The tenant exercise uses two synthetic namespaces in a private disposable kind cluster, direct pod-IP HTTP, impersonated API requests and server-side dry-run admission negatives. It is not a production tenant boundary, token-issuance test or runtime threat detection platform.
 
 ## Milestone conventions
 Use working implementations with meaningful tests and CI. No stubs, TODOs or unsupported claims. Run mvn -B -ntp verify. Testcontainers suites should skip cleanly without Docker and run in GitHub Actions. Keep skipped and passed results distinct. Run relevant additional checks, including python -m pytest -q airgap/tests deploy/argocd/tests platform_lab/tests with Helm available.
@@ -79,6 +83,7 @@ python -m unittest discover -s sre_lab/tests -v
 python -m unittest discover -s developer_platform/tests -v
 python -m unittest discover -s progressive_lab/tests -v
 python -m unittest discover -s capacity_lab/tests -v
+python -m unittest discover -s tenant_lab/tests -v
 scripts/check-alert-rules.sh
 scripts/check-policy.sh
 scripts/sign-build.sh
@@ -102,6 +107,21 @@ After testing, remove only the disposable stack you started.
 docker compose down -v
 unset COMPOSE_FILE
 ```
+
+## Milestone 15 verification at ff79d8c
+
+[PR #15](https://github.com/CorporateGuuu/devops-platform-lab/pull/15) merged with Fitzgerald's explicit approval after [pre-merge CI 52170750471](https://github.com/CorporateGuuu/devops-platform-lab/actions/runs/52170750471) passed all ten jobs at head 8b6314d. Initial run 52170410804 passed live network isolation but failed the privileged dry-run fixture because ordinary Pod API validation rejected contradictory privilege settings before Pod Security Admission. The structurally valid dry-run fixture was corrected; no security checks were weakened.
+
+[Post-merge CI 52535977856](https://github.com/CorporateGuuu/devops-platform-lab/actions/runs/52535977856) passed all ten jobs on the exact merge commit. The tenant-security job passed ten unit tests, a four-path positive baseline, three consecutive matrices with six local HTTP 200s and six cross-tenant timeouts, four tokenless workloads, real impersonated RBAC allowed/denied requests, and both namespaces' quota, LimitRange and Restricted Pod Security admission checks. The disposable cluster/image were removed. Tenant security report artifact: 18151021766.
+
+```bash
+python -m unittest discover -s tenant_lab/tests -v
+mvn -B -ntp -pl catalog-service -am package
+mkdir -p tenant-evidence
+python -m tenant_lab --output tenant-evidence/rehearsal-01
+```
+
+See [the tenant security guide](learn/15-kubernetes-tenancy-security.md). Live evidence came from GitHub Actions because the workstation checkout and local Docker/Helm/Maven were unavailable. No shared or production cluster was touched.
 
 ## Milestone 14 verification at 472ee80
 
