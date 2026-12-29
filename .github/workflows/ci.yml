@@ -441,3 +441,31 @@ jobs:
           name: supply-chain-security-report
           path: supply-evidence/ci/
           if-no-files-found: warn
+
+  admission-governance:
+    needs: supply-chain-security
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Test native policy generator and fail-closed evidence
+        run: python -m unittest discover -s admission_lab/tests -v
+      - uses: actions/download-artifact@v4
+        with:
+          name: supply-chain-security-report
+          path: verified-supply
+      - name: Exercise native CEL admission, staged enforcement and RBAC
+        run: |
+          mkdir -p admission-evidence
+          python -m admission_lab --supply-report verified-supply/report.json --output admission-evidence/ci
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: admission-governance-report
+          path: admission-evidence/ci/
+          if-no-files-found: warn

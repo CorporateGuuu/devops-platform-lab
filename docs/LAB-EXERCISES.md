@@ -462,3 +462,21 @@ inventory, and compare the negative checks.
 **Fix it:** verify the original independently expected digest and signer;
 render the same digest in Helm and require real HTTP readiness. See
 [Milestone 16](learn/16-software-supply-chain-security.md).
+
+## Admission governance drill. Warn, enforce, and keep policy administration separate
+
+Run the [Milestone 17 guide](learn/17-admission-policy-governance.md) against
+the same checkout's successful supply-chain report.
+
+**Break it:** supply the wrong immutable image, a mutable candidate tag,
+an unapproved registry, init/ephemeral container, or missing owner to the
+disposable policy namespaces. Try to remove the enforcement label as the
+developer identity.
+
+**Find it:** distinguish an expected named CEL policy denial from a
+transport failure, ordinary Kubernetes schema error, or RBAC rejection.
+The unselected control namespace and approved image should still pass.
+
+**Fix it:** use independent approved release evidence and the exact
+image reference. Review warnings before applying Deny+Audit. Never
+disable a production policy as a substitute for release approval.

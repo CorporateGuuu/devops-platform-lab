@@ -302,6 +302,14 @@ SLSA v1 predicate, checks the container SBOM hash and image digest,
 rejects altered release evidence and verifies the pinned Helm render
 and live container readiness. See the [supply-chain guide](docs/learn/16-software-supply-chain-security.md).
 
+### Kubernetes admission control and policy governance
+
+The admission rehearsal uses native CEL policies and namespace-scoped
+warn/deny bindings, consuming the exact OCI digest verified by the same
+CI workflow. It exercises Pod and Deployment request admission, update
+and ephemeral-container checks, and restricted governance permissions in
+a disposable kind cluster. See the [admission guide](docs/learn/17-admission-policy-governance.md).
+
 ## Learning material
 
 [Resume the workstation](docs/WORKSTATION-HANDOFF.md) for the sixteen completed milestones, verification results and commands to restart the lab.

@@ -345,3 +345,14 @@ If you can draw section 2 for *their* system on a whiteboard by day 30, you're a
 | "tracing / OpenTelemetry" | `micrometer-tracing-bridge-otel` in the service POMs, `tracing:` in the chart values |
 | "Kafka / consumer lag" | `docker-compose.yml`, `NeedTaskedOutbox.java`, `notification-service/`, [drill 12](LAB-EXERCISES.md#drill-12-catch-up-after-a-consumer-outage) |
 | "supplier orchestration" | `common/SupplierSelector.java`, `NeedController.java` |
+
+## Admission control: the release gate at the cluster boundary
+
+The supply-chain pipeline verifies the immutable OCI release identity,
+and native Kubernetes CEL admission controls whether a request using it
+can reach stored workload state. Namespace-scoped bindings allow a
+warn-first rollout and then Deny+Audit enforcement. A developer with
+workload permissions cannot modify the namespace scope or binding.
+This is an admission rehearsal using a trusted same-run CI report, not
+an in-cluster signature verifier. See [Milestone 17](learn/17-admission-policy-governance.md)
+and `admission_lab/`.
