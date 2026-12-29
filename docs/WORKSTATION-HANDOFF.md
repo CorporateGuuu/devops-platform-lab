@@ -1,10 +1,10 @@
 # DevOps Platform Lab workstation handoff
 
-The **devops-platform-lab** workstation uses [CorporateGuuu/devops-platform-lab](https://github.com/CorporateGuuu/devops-platform-lab). All fifteen milestones are on `main`. Milestone 15 merged at `ff79d8cde42f15965d0328acd20891739248fac0` (PR #15) after all ten pre-merge jobs passed; all ten jobs also passed on the exact merge commit. Milestone 16 — Software Supply Chain Security is the owner-approved next workstream. Check current main and any open PR before continuing.
+The **devops-platform-lab** workstation uses [CorporateGuuu/devops-platform-lab](https://github.com/CorporateGuuu/devops-platform-lab). All sixteen milestones are on `main`. Milestone 16 merged at `19dac79a67e9b923c1ac67e30e4164cfacb5a509` (PR #16) after all eleven pre-merge jobs passed. Exact merge-commit CI 52597208242 is running; do not claim post-merge success until it finishes. Milestone 17 — Kubernetes Admission Control and Policy Governance is the owner-approved next workstream. Check current main and any open PR before continuing.
 
 ## Paste into a new thread
 
-> Resume the devops-platform-lab practice lab. Read docs/WORKSTATION-HANDOFF.md, check the current branch, GitHub PRs and CI, then summarize what has changed since ff79d8c. All fifteen milestones were merged and the Milestone 15 merge run passed all ten jobs. Resume Milestone 16 Software Supply Chain Security if open. Leave merging to Fitzgerald's explicit approval.
+> Resume the devops-platform-lab practice lab. Read docs/WORKSTATION-HANDOFF.md, check current main, GitHub PRs and CI, then summarize changes since 19dac79. All sixteen milestones were merged; check the exact Milestone 16 merge run 52597208242 before claiming post-merge verification. Resume Milestone 17 Kubernetes Admission Control and Policy Governance if open. Leave merging to Fitzgerald's explicit approval.
 
 ## Resume work
 Before a milestone, read README.md, docs/ (including the learning guides), any AGENTS.md and recent Git history. Check git status and fetch origin main. Preserve local edits. For a new milestone, branch from current origin/main. Check merged PRs and open branches first because this snapshot can age. Use the existing isolated checkout. Do not create a worktree unless requested. Wait for Fitzgerald to choose the next task.
@@ -32,6 +32,8 @@ Before a milestone, read README.md, docs/ (including the learning guides), any A
 
 15. Kubernetes multi-tenancy and runtime security: real policy-enforced tenant network matrices, narrowly scoped RBAC, tokenless workloads, quota and LimitRange admission, Restricted Pod Security Admission and cleanup (PR #15, merge ff79d8c).
 
+16. Software supply chain security: real OCI signature, SLSA v1 provenance, container CycloneDX SBOM, immutable digest release gate, negative tamper checks, digest-pinned Helm render and live catalog readiness (PR #16, merge 19dac79).
+
 Start future tasks from current `main`. The original milestone branches were independent. See the [learning guides](learn/), [platform overview](THE-FULL-PICTURE.md), [exercises](LAB-EXERCISES.md) and [interview playbook](INTERVIEW-PLAYBOOK.md).
 
 ## Operational limits
@@ -50,6 +52,8 @@ Start future tasks from current `main`. The original milestone branches were ind
 - The capacity exercise uses synthetic HTTP load, a disposable kind cluster, and lab-only Metrics Server kubelet TLS relaxation. It verifies pod scaling, not node scaling, production capacity or actual cloud spend.
 
 - The tenant exercise uses two synthetic namespaces in a private disposable kind cluster, direct pod-IP HTTP, impersonated API requests and server-side dry-run admission negatives. It is not a production tenant boundary, token-issuance test or runtime threat detection platform.
+
+- The supply-chain exercise uses a disposable loopback registry, temporary signing keys and test-only HTTP/transparency exceptions. It is not a production release, vulnerability scan, SLSA certification or cluster admission mechanism.
 
 ## Milestone conventions
 Use working implementations with meaningful tests and CI. No stubs, TODOs or unsupported claims. Run mvn -B -ntp verify. Testcontainers suites should skip cleanly without Docker and run in GitHub Actions. Keep skipped and passed results distinct. Run relevant additional checks, including python -m pytest -q airgap/tests deploy/argocd/tests platform_lab/tests with Helm available.
@@ -84,6 +88,7 @@ python -m unittest discover -s developer_platform/tests -v
 python -m unittest discover -s progressive_lab/tests -v
 python -m unittest discover -s capacity_lab/tests -v
 python -m unittest discover -s tenant_lab/tests -v
+python -m unittest discover -s supply_chain_lab/tests -v
 scripts/check-alert-rules.sh
 scripts/check-policy.sh
 scripts/sign-build.sh
@@ -107,6 +112,23 @@ After testing, remove only the disposable stack you started.
 docker compose down -v
 unset COMPOSE_FILE
 ```
+
+## Milestone 16 verification at 19dac79
+
+[PR #16](https://github.com/CorporateGuuu/devops-platform-lab/pull/16) merged with Fitzgerald's explicit conditional approval after [pre-merge CI 52595944134](https://github.com/CorporateGuuu/devops-platform-lab/actions/runs/52595944134) passed all eleven jobs on head 9ce1f81605f6a068947c4e51c182bd0c57a7cf6a. The original run 52537579485 and targeted retry passed ten jobs but timed out at the Argo CD Redis rollout. The first preload fix exposed a kind multi-platform image archive import failure (run 52595470899). The final fix preloads exact release-manifest image references using the node platform only and records readiness diagnostics; no images, versions or required assertions were substituted or skipped. GitOps job 162749173066 passed actual reconciliation and recreated the deleted catalog Deployment with a new UID and healthy pod in 8 seconds.
+
+The supply-chain job passed fifteen regressions, OCI signature and signed SLSA v1 provenance, real Syft CycloneDX inventory, six negative checks, unchanged digest verification after tag substitution, digest-pinned Helm rendering, actual container readiness and cleanup. Pre-merge report artifact: 18176830948.
+
+[Exact post-merge CI 52597208242](https://github.com/CorporateGuuu/devops-platform-lab/actions/runs/52597208242) was queued when this handoff was prepared. Check all eleven jobs on the exact merge commit before calling the post-merge run verified.
+
+```bash
+python -m unittest discover -s supply_chain_lab/tests -v
+mvn -B -ntp -pl catalog-service -am package
+mkdir -p supply-evidence
+python -m supply_chain_lab --output supply-evidence/rehearsal-01
+```
+
+See [Milestone 16](learn/16-software-supply-chain-security.md). Hosted CI supplied live evidence; the original workstation checkout, Docker, kind and kubectl were unavailable here. No production release or cluster was touched.
 
 ## Milestone 15 verification at ff79d8c
 
