@@ -328,6 +328,7 @@ If you can draw section 2 for *their* system on a whiteboard by day 30, you're a
 
 | You hear… | Look at… |
 |---|---|
+| "OCI signing / SBOM / SLSA provenance / digest verification" | `supply_chain_lab/`, [supply-chain security guide](learn/16-software-supply-chain-security.md) |
 | "Kubernetes multi-tenancy / NetworkPolicy / RBAC / quota / Pod Security" | `tenant_lab/`, [tenant security guide](learn/15-kubernetes-tenancy-security.md) |
 | "HPA / resources / capacity / PDB" | `capacity_lab/`, [capacity guide](learn/14-autoscaling-capacity.md) |
 | "progressive delivery / canary / blue-green" | `progressive_lab/`, [delivery guide](learn/13-progressive-delivery.md) |

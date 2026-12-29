@@ -183,3 +183,18 @@ See [Kubernetes capacity management](learn/14-autoscaling-capacity.md).
 > Untrusted tenants may require separate clusters and a fuller threat model.
 
 See [Kubernetes multi-tenancy and runtime security](learn/15-kubernetes-tenancy-security.md).
+
+
+### "How do you secure the software supply chain?"
+
+> Separate package inventory, cryptographic artifact identity and build
+> provenance. My lab scans the actual image with Syft, signs the OCI digest
+> and attaches a SLSA v1 predicate, then verifies the signature and expected
+> source, dependency and SBOM digests. A retagged unsigned image, wrong key,
+> mismatched evidence or malformed digest fails the release gate. The
+> approved digest is pinned in Helm and the actual catalog container must
+> start healthy. In production, I would anchor the trust outside the build,
+> use controlled builders and signing identity, enforce admission and
+> manage vulnerability remediation. The lab does not establish a SLSA level.
+
+See [software supply chain security](learn/16-software-supply-chain-security.md).
