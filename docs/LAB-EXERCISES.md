@@ -416,3 +416,26 @@ plan grows from 200m CPU and 512Mi memory at two pods to 400m and 1024Mi at four
 ready replicas. Inspect the second short HTTP probe and cleanup results.
 The lab-specific metrics-server TLS setting is not suitable for production.
 See [Milestone 14](learn/14-autoscaling-capacity.md).
+
+
+## Tenant isolation drill. Verify allowed and denied paths
+
+```bash
+python -m unittest discover -s tenant_lab/tests -v
+mvn -B -ntp -pl catalog-service -am package
+mkdir -p tenant-evidence
+python -m tenant_lab --output tenant-evidence/rehearsal-01
+cat tenant-evidence/rehearsal-01/report.json
+```
+
+**Break it:** before NetworkPolicy is installed, the disposable catalogs
+are reachable from either tenant. Try privilege, quota and per-container
+limit violations with server-side dry-run only.
+
+**Find it:** inspect the baseline and isolated network matrices, actual
+RBAC responses, quota/LimitRange defaults and security admission reasons.
+
+**Fix it:** namespace-local label selectors and default-deny policies
+must allow only the intended local path. The lab requires three stable
+matrices with two successes and two timeouts and verifies tokenless pods.
+Never weaken policy on a shared cluster. See [Milestone 15](learn/15-kubernetes-tenancy-security.md).
