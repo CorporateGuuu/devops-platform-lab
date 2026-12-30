@@ -1,10 +1,10 @@
 # DevOps Platform Lab workstation handoff
 
-The **devops-platform-lab** workstation uses [CorporateGuuu/devops-platform-lab](https://github.com/CorporateGuuu/devops-platform-lab). All seventeen milestones are on `main`. Milestone 17 merged at `0c3c82c24357da102923bbfc95931af11b63ee60` (PR #17) after all twelve pre-merge jobs passed. Exact merge-commit CI 52800669459 passed all twelve jobs. Milestone 18 — Kubernetes Workload Identity and Secrets Rotation is the next workstream. Check current main and any open PR before continuing.
+The **devops-platform-lab** workstation uses [CorporateGuuu/devops-platform-lab](https://github.com/CorporateGuuu/devops-platform-lab). All eighteen milestones are on `main`. Milestone 18 merged at `0e021972f55d31f92cf9599fc549cc6a4d9e83ac` (PR #18) after all thirteen pre-merge jobs passed. Exact merge-commit CI 52809975979 passed all thirteen jobs. Milestone 19 — Kubernetes Service Mesh and Zero Trust Networking is the owner-approved next workstream. Check current main and any open PR before continuing.
 
 ## Paste into a new thread
 
-> Resume the devops-platform-lab practice lab. Read docs/WORKSTATION-HANDOFF.md, check current main, GitHub PRs and CI, then summarize changes since 0c3c82c. All seventeen milestones were merged; the exact Milestone 17 merge run 52800669459 passed all twelve jobs. Resume Milestone 18 Kubernetes Workload Identity and Secrets Rotation if open. Leave merging to Fitzgerald's explicit approval.
+> Resume the devops-platform-lab practice lab. Read docs/WORKSTATION-HANDOFF.md, check current main, GitHub PRs and CI, then summarize changes since 0e02197. All eighteen milestones were merged; the exact Milestone 18 merge run 52809975979 passed all thirteen jobs. Resume Milestone 19 Kubernetes Service Mesh and Zero Trust Networking if open. Leave merging to Fitzgerald's explicit approval.
 
 ## Resume work
 Before a milestone, read README.md, docs/ (including the learning guides), any AGENTS.md and recent Git history. Check git status and fetch origin main. Preserve local edits. For a new milestone, branch from current origin/main. Check merged PRs and open branches first because this snapshot can age. Use the existing isolated checkout. Do not create a worktree unless requested. Wait for Fitzgerald to choose the next task.
@@ -36,6 +36,8 @@ Before a milestone, read README.md, docs/ (including the learning guides), any A
 
 17. Kubernetes admission control and policy governance: native CEL policies, staged warning and enforce bindings, exact same-workflow verified image identity, Pod and Deployment updates and ephemeral container checks, and live developer RBAC restrictions (PR #17, merge 0c3c82c).
 
+18. Kubernetes workload identity and Secrets rotation: explicit Pod/audience-bound projected tokens, actual API authentication and least-privilege RBAC, Secret volume refresh vs environment snapshot, and deletion/recreation revocation (PR #18, merge 0e02197).
+
 Start future tasks from current `main`. The original milestone branches were independent. See the [learning guides](learn/), [platform overview](THE-FULL-PICTURE.md), [exercises](LAB-EXERCISES.md) and [interview playbook](INTERVIEW-PLAYBOOK.md).
 
 ## Operational limits
@@ -58,6 +60,8 @@ Start future tasks from current `main`. The original milestone branches were ind
 - The supply-chain exercise uses a disposable loopback registry, temporary signing keys and test-only HTTP/transparency exceptions. It is not a production release, vulnerability scan, SLSA certification or cluster admission mechanism.
 
 - The admission exercise uses native CEL and scoped bindings in a disposable kind cluster, same-run verified CI evidence, real API dry-runs and zero-replica/scheduling-gated fixtures. It does not perform independent in-cluster signature verification, audit collection, production enforcement or runtime rollout.
+
+- The workload identity exercise uses synthetic Secret values and Pod-bound tokens in a private disposable kind cluster. It verifies Kubernetes API and application audience boundaries, not cloud workload identity federation or production Secret rotation. No actual credentials are published.
 
 ## Milestone conventions
 Use working implementations with meaningful tests and CI. No stubs, TODOs or unsupported claims. Run mvn -B -ntp verify. Testcontainers suites should skip cleanly without Docker and run in GitHub Actions. Keep skipped and passed results distinct. Run relevant additional checks, including python -m pytest -q airgap/tests deploy/argocd/tests platform_lab/tests with Helm available.
@@ -94,6 +98,7 @@ python -m unittest discover -s capacity_lab/tests -v
 python -m unittest discover -s tenant_lab/tests -v
 python -m unittest discover -s supply_chain_lab/tests -v
 python -m unittest discover -s admission_lab/tests -v
+python -m unittest discover -s identity_lab/tests -v
 scripts/check-alert-rules.sh
 scripts/check-policy.sh
 scripts/sign-build.sh
@@ -117,6 +122,14 @@ After testing, remove only the disposable stack you started.
 docker compose down -v
 unset COMPOSE_FILE
 ```
+
+## Milestone 18 verification at 0e02197
+
+[PR #18](https://github.com/CorporateGuuu/devops-platform-lab/pull/18) merged with Fitzgerald's explicit approval after [pre-merge CI 52802067507](https://github.com/CorporateGuuu/devops-platform-lab/actions/runs/52802067507) passed all thirteen jobs on head 6934f8182e4efd61f5552a79622094c99ccbc477. Pre-merge workload-identity report artifact: 18262024548.
+
+[Exact post-merge CI 52809975979](https://github.com/CorporateGuuu/devops-platform-lab/actions/runs/52809975979) passed all thirteen jobs on merge commit 0e021972f55d31f92cf9599fc549cc6a4d9e83ac. [Workload-identity job 163468922486](https://github.com/CorporateGuuu/devops-platform-lab/actions/runs/52809975979/job/163468922486) passed eleven unit tests and 24 live checks, including real API 401/403 responses, audience restriction and scoped RBAC, Secret volume refresh vs environment snapshot, Pod-bound API/application token invalidation on deletion and same-name replacement Pod isolation. Post-merge report artifact: 18263799727. Synthetic credentials stayed in a disposable cluster; hosted CI supplied live evidence because the original workstation checkout and local Docker/kind/kubectl were unavailable.
+
+See the [Milestone 18 learning guide](learn/18-workload-identity-secrets-rotation.md) for commands and constraints. Profile PR #2 was separately merged and published; its Markdown-only repository has no configured CI for that merge.
 
 ## Milestone 17 verification at 0c3c82c
 
