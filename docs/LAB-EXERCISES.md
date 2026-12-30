@@ -480,3 +480,19 @@ The unselected control namespace and approved image should still pass.
 **Fix it:** use independent approved release evidence and the exact
 image reference. Review warnings before applying Deny+Audit. Never
 disable a production policy as a substitute for release approval.
+
+## Workload identity drill. Separate authentication, authorization and rotation
+
+Run the [Milestone 18 guide](learn/18-workload-identity-secrets-rotation.md).
+
+**Break it:** present the application-audience token to the Kubernetes API;
+try reading a Secret or a ConfigMap outside the granted scope. Replace the
+synthetic Secret and delete the workload.
+
+**Find it:** distinguish a real 401 from a real 403, then compare the
+mounted file and environment *without printing their contents*. Old
+Pod-bound credentials must fail TokenReview even after same-name recreation.
+
+**Fix it:** grant only the required object permission, request the intended
+audience, and design reload or replacement for rotated credentials.
+Do not change production permissions or copy tokens into logs.

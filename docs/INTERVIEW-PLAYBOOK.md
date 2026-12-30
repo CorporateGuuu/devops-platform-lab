@@ -211,3 +211,16 @@ See [software supply chain security](learn/16-software-supply-chain-security.md)
 > audit collection or production change control.
 
 See [admission policy governance](learn/17-admission-policy-governance.md).
+
+### "How do you control workload credentials and Secret rotation?"
+
+> I separate human authorization from workload identity. A service account
+> gets explicit audience- and Pod-bound projected tokens; least-privilege
+> RBAC restricts real API access. I test TokenReview, an unrelated audience,
+> actual 401 versus 403 responses, and invalidation when a Pod is removed.
+> Mounted Secret values update eventually while environment snapshots
+> require replacement. I report check labels and timing, not credentials,
+> and distinguish this isolated rehearsal from production cloud identity
+> and upstream secret-issuer rotation.
+
+See [workload identity and secrets rotation](learn/18-workload-identity-secrets-rotation.md).

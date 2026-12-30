@@ -356,3 +356,14 @@ workload permissions cannot modify the namespace scope or binding.
 This is an admission rehearsal using a trusted same-run CI report, not
 an in-cluster signature verifier. See [Milestone 17](learn/17-admission-policy-governance.md)
 and `admission_lab/`.
+
+## Workload identity: credentials that belong to the workload
+
+Admission determines whether a workload may exist; workload identity
+determines how it authenticates after it starts. Explicit Pod-bound
+ServiceAccount token audiences separate application identity from the API
+server. Narrow RBAC permits only the required object. Rotated mounted
+Secrets refresh eventually, while environment variables remain snapshots.
+The disposable `identity_lab/` proves actual API responses, revocation
+after Pod deletion and new credential consumption without logging secrets.
+See [Milestone 18](learn/18-workload-identity-secrets-rotation.md).
