@@ -310,6 +310,14 @@ CI workflow. It exercises Pod and Deployment request admission, update
 and ephemeral-container checks, and restricted governance permissions in
 a disposable kind cluster. See the [admission guide](docs/learn/17-admission-policy-governance.md).
 
+### Kubernetes workload identity and secrets rotation
+
+A disposable kind rehearsal uses explicit Pod-bound, audience-specific
+ServiceAccount tokens, TokenReview, real authenticated TLS API requests,
+least-privilege RBAC, live Secret volume refresh and workload replacement.
+Only non-sensitive check labels and timing evidence are retained.
+See the [workload identity guide](docs/learn/18-workload-identity-secrets-rotation.md).
+
 ## Learning material
 
 [Resume the workstation](docs/WORKSTATION-HANDOFF.md) for the seventeen completed milestones, verification results and commands to restart the lab.
