@@ -496,3 +496,18 @@ Pod-bound credentials must fail TokenReview even after same-name recreation.
 **Fix it:** grant only the required object permission, request the intended
 audience, and design reload or replacement for rotated credentials.
 Do not change production permissions or copy tokens into logs.
+
+## Service mesh drill. Distinguish mTLS from authorization
+
+Run the [Milestone 19 guide](learn/19-service-mesh-zero-trust-networking.md).
+
+**Break it:** compare the working plaintext baseline with strict mTLS.
+Call the selected workload using an unauthorized mesh principal, a
+spoofed forwarded certificate header, an unapproved HTTP path or method.
+
+**Find it:** require exact positive bodies and HTTP 200, a concrete
+plaintext transport refusal, and proxy RBAC 403 for unauthorized calls.
+Inspect destination metrics for the approved principal and mutual_tls.
+
+**Fix it:** grant narrowly scoped identity and operation permission only
+after review. Never weaken production mesh policy to clear a lab test.
