@@ -492,3 +492,29 @@ jobs:
           name: workload-identity-report
           path: identity-evidence/ci/report.json
           if-no-files-found: warn
+
+  service-mesh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: azure/setup-helm@v4
+        with:
+          version: v4.0.4
+      - name: Test mesh policy and strict result classifiers
+        run: python -m unittest discover -s mesh_lab/tests -v
+      - name: Exercise real Istio mTLS, zero trust authorization and telemetry
+        run: |
+          mkdir -p mesh-evidence
+          python -m mesh_lab --output mesh-evidence/ci
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: service-mesh-report
+          path: mesh-evidence/ci/report.json
+          if-no-files-found: warn

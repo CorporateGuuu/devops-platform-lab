@@ -367,3 +367,13 @@ Secrets refresh eventually, while environment variables remain snapshots.
 The disposable `identity_lab/` proves actual API responses, revocation
 after Pod deletion and new credential consumption without logging secrets.
 See [Milestone 18](learn/18-workload-identity-secrets-rotation.md).
+
+## Service mesh: authenticate the connection, then authorize the operation
+
+Admission governs objects and projected credentials authenticate API
+requests. For service-to-service traffic the Istio sidecars establish
+mutual TLS from workload identities. A scoped authorization policy
+allows only an approved peer principal and GET /public. The
+`mesh_lab/` exercise compares plaintext and mesh positives, strict
+transport refusals, identity and HTTP denials, and destination telemetry.
+See [Milestone 19](learn/19-service-mesh-zero-trust-networking.md).

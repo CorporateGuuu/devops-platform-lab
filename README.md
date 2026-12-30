@@ -318,6 +318,13 @@ least-privilege RBAC, live Secret volume refresh and workload replacement.
 Only non-sensitive check labels and timing evidence are retained.
 See the [workload identity guide](docs/learn/18-workload-identity-secrets-rotation.md).
 
+### Kubernetes service mesh and zero trust networking
+
+A disposable Istio sidecar mesh shows permissive-to-strict mTLS,
+certificate-derived ServiceAccount authorization, HTTP method/path and
+spoofed-identity-header denials, and exact destination-side mutual TLS
+telemetry. See the [service mesh guide](docs/learn/19-service-mesh-zero-trust-networking.md).
+
 ## Learning material
 
 [Resume the workstation](docs/WORKSTATION-HANDOFF.md) for the eighteen completed milestones, verification results and commands to restart the lab.

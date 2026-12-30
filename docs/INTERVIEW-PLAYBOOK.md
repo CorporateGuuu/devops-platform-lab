@@ -224,3 +224,16 @@ See [admission policy governance](learn/17-admission-policy-governance.md).
 > and upstream secret-issuer rotation.
 
 See [workload identity and secrets rotation](learn/18-workload-identity-secrets-rotation.md).
+
+### "How do you enforce zero trust between Kubernetes services?"
+
+> A service mesh can authenticate workloads and encrypt proxy-to-proxy
+> communication with mTLS, but authentication alone does not authorize
+> every request. I use a scoped Istio authorization rule that matches
+> the certificate-derived ServiceAccount principal, method and path.
+> I verify positive controls, strict plaintext refusals, RBAC 403s and
+> exact destination mutual TLS metrics. I keep network and admission
+> policy, user authentication, ingress/egress and production operations
+> separate rather than claim a sidecar alone solves zero trust.
+
+See [service mesh and zero trust](learn/19-service-mesh-zero-trust-networking.md).
