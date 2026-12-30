@@ -198,3 +198,16 @@ See [Kubernetes multi-tenancy and runtime security](learn/15-kubernetes-tenancy-
 > manage vulnerability remediation. The lab does not establish a SLSA level.
 
 See [software supply chain security](learn/16-software-supply-chain-security.md).
+
+### "How do you govern Kubernetes admission and release approval?"
+
+> I separate workload authorization from admission. The API server uses
+> native CEL policy and targeted namespace bindings to warn before
+> enforcing an exact approved OCI digest. The lab uses the same workflow's
+> verified supply-chain report, tests Pods and Deployment templates,
+> including updates and the ephemeralcontainers subresource, and checks
+> the developer cannot alter policy scope. The API rehearsal does not
+> replace independent cryptographic verification, runtime readiness,
+> audit collection or production change control.
+
+See [admission policy governance](learn/17-admission-policy-governance.md).
